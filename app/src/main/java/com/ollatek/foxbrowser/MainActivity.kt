@@ -304,6 +304,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun archiveExpiredTabs() {
+        val tabSettings = getSharedPreferences("fox_browser_settings", MODE_PRIVATE)
+        if (!tabSettings.getBoolean("auto_archive_inactive_tabs", true)) return
         val cutoff = System.currentTimeMillis() - INACTIVE_TAB_AGE_MS
         val inactive = readEntries(KEY_INACTIVE_TABS)
         val expired = tabs.filter { it.id != activeTabId && it.lastActiveAt < cutoff && it.webView.url != homeUrl }
