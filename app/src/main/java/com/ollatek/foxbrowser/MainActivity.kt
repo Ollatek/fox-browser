@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var pageContainer: LinearLayout
     private lateinit var pullToRefresh: SwipeRefreshLayout
     private val homeRecoveryAttempts = mutableSetOf<Int>()
+    private var startupHomePending = true
     private lateinit var accountAvatar: ImageView
     private lateinit var accountLabel: TextView
     private val homeUrl = "https://fox.browser/home"
@@ -377,6 +378,18 @@ class MainActivity : ComponentActivity() {
                 switchToTab(tabs.first().id)
             }
         }
+        // Once the initial tab has been selected and attached, make sure the
+        // browser's own homepage is actually requested before the splash leaves.
+        pageContainer.post {
+            val tab = activeTab
+            val currentUrl = tab?.webView?.url
+            if (tab != null && (currentUrl.isNullOrBlank() || currentUrl == "about:blank" || currentUrl == homeUrl)) {
+                startupHomePending = true
+                loadHomePage()
+            } else {
+                startupHomePending = false
+            }
+        }
     }
 
     private fun showAnimatedSplash(host: FrameLayout) {
@@ -451,8 +464,26 @@ class MainActivity : ComponentActivity() {
         meter.alpha = 0f
         meter.animate().alpha(1f).setStartDelay(650L).setDuration(350L).start()
         splashHandler.post(splashProgressTicker)
-        // Do not keep the user on the splash if a restored website is slow.
-        splashHandler.postDelayed({ completeSplashWhenReady() }, 12000L)
+        // If the initial WebView is still blank, request Fox Home before
+        // allowing the splash to disappear. A real page-finished callback
+        // will complete the splash once the homepage has rendered.
+        splashHandler.postDelayed({
+            val tab = activeTab
+            val url = tab?.webView?.url
+            if (startupHomePending && tab != null &&
+                (url.isNullOrBlank() || url == "about:blank")) {
+                loadHomePage()
+                splashHandler.postDelayed({
+                    if (startupHomePending) {
+                        // Last-resort visual fallback; the homepage request has
+                        // already been issued, so never leave the user on about:blank.
+                        completeSplashWhenReady()
+                    }
+                }, 10000L)
+            } else {
+                completeSplashWhenReady()
+            }
+        }, 12000L)
     }
 
     private fun completeSplashWhenReady() {
@@ -647,8 +678,18 @@ class MainActivity : ComponentActivity() {
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    // Ignore the initial about:blank completion; wait for a real page.
-                    if (!url.isNullOrBlank() && url != "about:blank") completeSplashWhenReady()
+                    // A WebView's initial about:blank callback can arrive before
+                    // the queued first navigation. If startup is meant to show
+                    // Fox Home, immediately replace that empty document.
+                    if (url == "about:blank" && startupHomePending &&
+                        activeTab?.webView === view) {
+                        loadHomePage()
+                        return
+                    }
+                    if (!url.isNullOrBlank() && url != "about:blank") {
+                        if (url == homeUrl) startupHomePending = false
+                        completeSplashWhenReady()
+                    }
                     updateTabLabelFor(view)
                     val request = pendingNewsReader
                     // The publisher may redirect the article URL (for example, to a
@@ -722,7 +763,7 @@ class MainActivity : ComponentActivity() {
         if (load) {
             // Attach and lay out the WebView before loading its first document.
             pageContainer.post {
-                if (tabs.any { it.webView === webView } && webView.parent === pageContainer) {
+                if (tabs.any { it.webView === webView }) {
                     if (initialUrl == homeUrl) {
                         if (activeTab?.webView === webView) loadHomePage()
                         else webView.loadDataWithBaseURL(homeUrl, homePageHtml(), "text/html", "UTF-8", null)
