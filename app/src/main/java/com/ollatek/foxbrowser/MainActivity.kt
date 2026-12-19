@@ -125,8 +125,8 @@ class MainActivity : ComponentActivity() {
         val brandMark = ImageView(this).apply {
             setImageResource(R.drawable.fox_browser_exact)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply {
-                rightMargin = dp(8)
+            layoutParams = LinearLayout.LayoutParams(dp(56), dp(56)).apply {
+                rightMargin = dp(10)
             }
             contentDescription = "Fox Browser logo"
         }
