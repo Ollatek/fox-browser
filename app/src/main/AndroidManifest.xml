@@ -7,6 +7,7 @@
         <package android:name="com.zhiliaoapp.musically" />
         <package android:name="com.ss.android.ugc.trill" />
         <package android:name="com.instagram.android" />
+        <package android:name="org.wikipedia" />
         <package android:name="com.openai.chatgpt" />
     </queries>
     <uses-permission android:name="android.permission.INTERNET" />
