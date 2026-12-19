@@ -1208,11 +1208,17 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
     }
 
 
-    private fun showDownloads() {
-        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+    private data class DownloadSnapshot(
+        val id: Long,
+        val title: String,
+        val status: Int,
+        val downloaded: Long,
+        val total: Long
+    )
+
+    private fun readDownloadSnapshots(manager: DownloadManager): List<DownloadSnapshot> {
+        val rows = mutableListOf<DownloadSnapshot>()
         val cursor = manager.query(DownloadManager.Query())
-        data class DownloadRow(val id: Long, val title: String, val status: String, val progress: Int, val detail: String)
-        val rows = mutableListOf<DownloadRow>()
         try {
             val idColumn = cursor.getColumnIndex(DownloadManager.COLUMN_ID)
             val titleColumn = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
@@ -1220,45 +1226,75 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
             val downloadedColumn = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
             val totalColumn = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
             while (cursor.moveToNext()) {
-                val id = cursor.getLong(idColumn)
-                val title = cursor.getString(titleColumn) ?: "Downloaded file"
-                val status = cursor.getInt(statusColumn)
-                val downloaded = cursor.getLong(downloadedColumn)
-                val total = cursor.getLong(totalColumn)
-                val percent = if (total > 0) (downloaded * 100 / total).toInt().coerceIn(0, 100) else 0
-                val statusText = when (status) {
-                    DownloadManager.STATUS_PENDING -> "Queued"
-                    DownloadManager.STATUS_RUNNING -> "Downloading"
-                    DownloadManager.STATUS_PAUSED -> "Paused"
-                    DownloadManager.STATUS_SUCCESSFUL -> "Completed"
-                    DownloadManager.STATUS_FAILED -> "Failed"
-                    else -> "Preparing"
-                }
-                rows.add(DownloadRow(id, title, statusText, percent, if (total > 0) statusText + " · " + percent + "%" else statusText))
+                rows.add(
+                    DownloadSnapshot(
+                        cursor.getLong(idColumn),
+                        cursor.getString(titleColumn) ?: "Downloaded file",
+                        cursor.getInt(statusColumn),
+                        cursor.getLong(downloadedColumn).coerceAtLeast(0L),
+                        cursor.getLong(totalColumn).coerceAtLeast(0L)
+                    )
+                )
             }
-        } finally { cursor.close() }
+        } finally {
+            cursor.close()
+        }
+        return rows
+    }
 
+    private fun formatDownloadBytes(bytes: Long): String {
+        if (bytes < 1024L) return "$bytes B"
+        val kb = bytes / 1024.0
+        if (kb < 1024.0) return String.format(java.util.Locale.US, "%.1f KB", kb)
+        val mb = kb / 1024.0
+        if (mb < 1024.0) return String.format(java.util.Locale.US, "%.1f MB", mb)
+        return String.format(java.util.Locale.US, "%.2f GB", mb / 1024.0)
+    }
+
+    private fun downloadStatusText(status: Int): String = when (status) {
+        DownloadManager.STATUS_PENDING -> "Queued"
+        DownloadManager.STATUS_RUNNING -> "Downloading"
+        DownloadManager.STATUS_PAUSED -> "Paused"
+        DownloadManager.STATUS_SUCCESSFUL -> "Completed"
+        DownloadManager.STATUS_FAILED -> "Failed"
+        else -> "Preparing"
+    }
+
+    private fun showDownloads() {
+        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        val initialRows = readDownloadSnapshots(manager)
         val pair = createFeatureDialog("Downloads", "Manage files saved from the web")
         val dialog = pair.first
         val body = pair.second
         body.addView(TextView(this).apply {
-            text = rows.size.toString() + " FILE" + if (rows.size == 1) "" else "S"
+            text = initialRows.size.toString() + " FILE" + if (initialRows.size == 1) "" else "S"
             textSize = 10f
             letterSpacing = 1.1f
             setTextColor(0xFF8492A4.toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(dp(3), dp(2), 0, dp(10))
         })
-        if (rows.isEmpty()) {
-            body.addView(featureEmptyState("No downloads yet", "Files you download from websites will appear here, with their progress and status."))
+
+        val progressViews = mutableMapOf<Long, ProgressBar>()
+        val detailViews = mutableMapOf<Long, TextView>()
+        val statusViews = mutableMapOf<Long, TextView>()
+        val lastBytes = mutableMapOf<Long, Long>()
+        val lastTimes = mutableMapOf<Long, Long>()
+        val speedValues = mutableMapOf<Long, Long>()
+
+        if (initialRows.isEmpty()) {
+            body.addView(featureEmptyState("No downloads yet", "Files you download from websites will appear here, with live progress, file size and download speed."))
         } else {
-            rows.forEach { row ->
+            initialRows.forEach { row ->
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(13), dp(12), dp(13), dp(12))
                     background = featureSurface(Color.WHITE, 15, 0xFFE8EDF3.toInt())
                 }
-                val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                val line = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
                 line.addView(TextView(this).apply {
                     text = "↓"
                     textSize = 23f
@@ -1266,7 +1302,10 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
                     setTextColor(0xFFE5683D.toInt())
                     background = featureSurface(0xFFFFF0E9.toInt(), 12)
                 }, LinearLayout.LayoutParams(dp(42), dp(42)))
-                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(11), 0, 0, 0) }
+                val labels = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(11), 0, 0, 0)
+                }
                 labels.addView(TextView(this).apply {
                     text = row.title
                     textSize = 13f
@@ -1274,34 +1313,87 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
                     setTypeface(null, android.graphics.Typeface.BOLD)
                     setTextColor(0xFF1D2D42.toInt())
                 })
-                labels.addView(TextView(this).apply {
-                    text = row.detail
+                val statusView = TextView(this).apply {
+                    text = downloadStatusText(row.status)
                     textSize = 11f
-                    setTextColor(if (row.status == "Failed") 0xFFC34F42.toInt() else 0xFF8492A4.toInt())
+                    setTextColor(0xFF8492A4.toInt())
                     setPadding(0, dp(4), 0, 0)
-                })
-                line.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                line.addView(TextView(this).apply { text = "›"; textSize = 25f; setTextColor(0xFF8492A4.toInt()) })
-                card.addView(line)
-                if (row.status == "Downloading" || row.status == "Queued" || row.status == "Paused") {
-                    card.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                        max = 100
-                        progress = row.progress
-                        progressTintList = android.content.res.ColorStateList.valueOf(0xFFE5683D.toInt())
-                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4)).apply { topMargin = dp(10) })
                 }
+                val detailView = TextView(this).apply {
+                    text = if (row.total > 0) "${formatDownloadBytes(row.downloaded)} / ${formatDownloadBytes(row.total)} · 0 B/s · ${(row.downloaded * 100 / row.total).toInt()}%" else "${formatDownloadBytes(row.downloaded)} downloaded · Speed calculating…"
+                    textSize = 10f
+                    setTextColor(0xFF64758A.toInt())
+                    setPadding(0, dp(3), 0, 0)
+                }
+                labels.addView(statusView)
+                labels.addView(detailView)
+                line.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                line.addView(TextView(this).apply {
+                    text = "›"
+                    textSize = 25f
+                    setTextColor(0xFF8492A4.toInt())
+                })
+                card.addView(line)
+                val meter = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 100
+                    progress = if (row.total > 0) (row.downloaded * 100 / row.total).toInt().coerceIn(0, 100) else 0
+                    isIndeterminate = row.status == DownloadManager.STATUS_RUNNING && row.total <= 0
+                    progressTintList = android.content.res.ColorStateList.valueOf(0xFFE5683D.toInt())
+                }
+                card.addView(meter, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5)).apply {
+                    topMargin = dp(11)
+                })
+                progressViews[row.id] = meter
+                detailViews[row.id] = detailView
+                statusViews[row.id] = statusView
                 card.setOnClickListener {
-                    if (row.status == "Completed") openDownloadedFile(manager, row.id)
-                    else Toast.makeText(this, row.detail, Toast.LENGTH_SHORT).show()
+                    if (row.status == DownloadManager.STATUS_SUCCESSFUL) openDownloadedFile(manager, row.id)
+                    else Toast.makeText(this, statusView.text, Toast.LENGTH_SHORT).show()
                 }
                 body.addView(card, featureMargins(bottom = 9))
             }
         }
+
         body.addView(featureActionButton("Refresh downloads", true) {
             dialog.dismiss()
             showDownloads()
         }, featureMargins(top = 8))
+
+        val downloadHandler = Handler(Looper.getMainLooper())
+        val updater = object : Runnable {
+            override fun run() {
+                if (!dialog.isShowing) return
+                val now = System.currentTimeMillis()
+                val currentRows = readDownloadSnapshots(manager)
+                currentRows.forEach { row ->
+                    val previousBytes = lastBytes[row.id]
+                    val previousTime = lastTimes[row.id]
+                    if (previousBytes != null && previousTime != null && now > previousTime && row.downloaded >= previousBytes) {
+                        speedValues[row.id] = ((row.downloaded - previousBytes) * 1000L / (now - previousTime)).coerceAtLeast(0L)
+                    }
+                    lastBytes[row.id] = row.downloaded
+                    lastTimes[row.id] = now
+
+                    val meter = progressViews[row.id] ?: return@forEach
+                    val status = downloadStatusText(row.status)
+                    statusViews[row.id]?.apply {
+                        text = status
+                        setTextColor(if (row.status == DownloadManager.STATUS_FAILED) 0xFFC34F42.toInt() else 0xFF8492A4.toInt())
+                    }
+                    val speed = speedValues[row.id] ?: 0L
+                    val sizeText = if (row.total > 0) "${formatDownloadBytes(row.downloaded)} / ${formatDownloadBytes(row.total)}" else "${formatDownloadBytes(row.downloaded)} downloaded"
+                    val speedText = if (row.status == DownloadManager.STATUS_RUNNING) "${formatDownloadBytes(speed)}/s" else status
+                    val percent = if (row.total > 0) (row.downloaded * 100 / row.total).toInt().coerceIn(0, 100) else 0
+                    detailViews[row.id]?.text = if (row.total > 0) "$sizeText · $speedText · $percent%" else "$sizeText · $speedText"
+                    meter.isIndeterminate = row.status == DownloadManager.STATUS_RUNNING && row.total <= 0
+                    if (!meter.isIndeterminate) meter.progress = percent
+                }
+                downloadHandler.postDelayed(this, 700L)
+            }
+        }
+        dialog.setOnDismissListener { downloadHandler.removeCallbacks(updater) }
         dialog.show()
+        downloadHandler.post(updater)
     }
 
     private fun openDownloadedFile(manager: DownloadManager, downloadId: Long) {
