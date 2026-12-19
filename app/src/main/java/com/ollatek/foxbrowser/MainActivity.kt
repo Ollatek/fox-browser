@@ -428,6 +428,7 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
 <footer>FOX BROWSER · Made for everyday browsing</footer>
 <script>
 function setFoxNewsLoading(){const el=document.getElementById('fox-news-list');if(el)el.innerHTML='<div class="news-state">Refreshing global headlines…</div>';}
+setInterval(()=>{if(window.FoxNews)window.FoxNews.refresh();},600000);
 function renderFoxNews(items){
  const el=document.getElementById('fox-news-list');if(!el)return;
  if(!items||!items.length){el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return;}
@@ -534,7 +535,7 @@ function renderFoxNews(items){
             }
             val payload = articles.toString()
             runOnUiThread {
-                if (!isFinishing && !target.isDestroyed) {
+                if (!isFinishing) {
                     target.evaluateJavascript("window.renderFoxNews && window.renderFoxNews($payload)", null)
                 }
             }
