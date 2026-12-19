@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
             setHintTextColor(0xFF8794A5.toInt())
             setPadding(0, 0, dp(5), 0)
             background = null
-            isSelectAllOnFocus = true
+            setSelectAllOnFocus(true)
         }
         val goButton = TextView(this).apply {
             text = "GO"
