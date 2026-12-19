@@ -1936,8 +1936,17 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
         val selectedTheme = BrowserPrefs.theme(this)
         if (selectedTheme != lastAppliedTheme) {
             lastAppliedTheme = selectedTheme
+            // Change the class on the existing Fox Home document instead of
+            // reloading WebView, so the theme is visible immediately.
             val current = activeTab?.webView
-            if (current?.url == homeUrl) loadHomeInto(current)
+            if (current?.url == homeUrl) {
+                val themeClass = when (selectedTheme) {
+                    "Dark" -> "dark"
+                    "Light" -> "light"
+                    else -> "system"
+                }
+                current.evaluateJavascript("document.body.className = '" + themeClass + "';", null)
+            }
             window.statusBarColor = Color.rgb(13, 23, 39)
             window.navigationBarColor = if (selectedTheme == "Light") Color.WHITE else Color.rgb(13, 23, 39)
             if (Build.VERSION.SDK_INT >= 26) window.decorView.systemUiVisibility =
