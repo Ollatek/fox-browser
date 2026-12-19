@@ -75,6 +75,11 @@ class MainActivity : ComponentActivity() {
     private var startupHomePending = true
     private var startupHomeLoadIssued = false
     private var lastAppliedTheme = "System"
+    private var browserRoot: LinearLayout? = null
+    private var browserTopArea: LinearLayout? = null
+    private var browserTabHeader: LinearLayout? = null
+    private var browserBottomBar: LinearLayout? = null
+    private var browserPageTitle: TextView? = null
     private lateinit var accountAvatar: ImageView
     private lateinit var accountLabel: TextView
     private val homeUrl = "https://fox.browser/home"
@@ -297,6 +302,11 @@ class MainActivity : ComponentActivity() {
         bottomBar.addView(makeBottomButton("▢", "Tabs") { showTabSwitcher() })
         bottomBar.addView(makeBottomButton("⋮", "Tools") { showBrowserMenu() })
 
+        browserRoot = root
+        browserTopArea = topArea
+        browserTabHeader = tabHeader
+        browserBottomBar = bottomBar
+        browserPageTitle = pageTitle
         root.addView(topArea)
         root.addView(tabHeader)
         root.addView(progressBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)))
@@ -1936,21 +1946,7 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
         val selectedTheme = BrowserPrefs.theme(this)
         if (selectedTheme != lastAppliedTheme) {
             lastAppliedTheme = selectedTheme
-            // Change the class on the existing Fox Home document instead of
-            // reloading WebView, so the theme is visible immediately.
-            val current = activeTab?.webView
-            if (current?.url == homeUrl) {
-                val themeClass = when (selectedTheme) {
-                    "Dark" -> "dark"
-                    "Light" -> "light"
-                    else -> "system"
-                }
-                current.evaluateJavascript("document.body.className = '" + themeClass + "';", null)
-            }
-            window.statusBarColor = Color.rgb(13, 23, 39)
-            window.navigationBarColor = if (selectedTheme == "Light") Color.WHITE else Color.rgb(13, 23, 39)
-            if (Build.VERSION.SDK_INT >= 26) window.decorView.systemUiVisibility =
-                if (selectedTheme == "Light") View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+            applyBrowserTheme(selectedTheme)
         }
         refreshAccountHeader()
         val settings = getSharedPreferences("fox_browser_settings", MODE_PRIVATE)
@@ -1958,6 +1954,37 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
             syncHandler.removeCallbacks(cloudSyncPoll)
             syncRemoteTabGroups()
             syncHandler.postDelayed(cloudSyncPoll, 30_000L)
+        }
+    }
+
+    private fun applyBrowserTheme(theme: String) {
+        val dark = when (theme) {
+            "Dark" -> true
+            "Light" -> false
+            else -> (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+        val background = if (dark) Color.rgb(16, 26, 43) else Color.rgb(246, 248, 251)
+        val surface = if (dark) Color.rgb(26, 42, 64) else Color.WHITE
+        val text = if (dark) Color.rgb(232, 238, 246) else Color.rgb(38, 54, 75)
+        val chrome = if (dark) Color.rgb(10, 18, 31) else Color.rgb(13, 23, 39)
+        browserRoot?.setBackgroundColor(background)
+        browserTopArea?.setBackgroundColor(chrome)
+        browserTabHeader?.setBackgroundColor(surface)
+        browserBottomBar?.setBackgroundColor(surface)
+        browserPageTitle?.apply {
+            setBackgroundColor(surface)
+            setTextColor(if (dark) Color.rgb(168, 182, 200) else Color.rgb(137, 151, 169))
+        }
+        tabOverviewLabel.setTextColor(text)
+        window.statusBarColor = chrome
+        window.navigationBarColor = surface
+        if (Build.VERSION.SDK_INT >= 26) {
+            window.decorView.systemUiVisibility = if (!dark) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+        }
+        val current = activeTab?.webView
+        if (current != null && (current.url == homeUrl || current.url == "about:blank")) {
+            val cssClass = when (theme) { "Dark" -> "dark"; "Light" -> "light"; else -> "system" }
+            current.evaluateJavascript("document.body.className = '" + cssClass + "';", null)
         }
     }
 
