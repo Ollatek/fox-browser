@@ -797,6 +797,23 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
         }
     }
 
+    private fun showTabSwitcher() {
+        if (tabs.isEmpty()) {
+            createTab()
+            return
+        }
+        val labels = tabs.mapIndexed { index, tab ->
+            (if (tab.id == activeTabId) "✓  " else "") +
+                (index + 1).toString() + ". " + tab.title.take(28)
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Open tabs · ${tabs.size}")
+            .setItems(labels) { _, which -> switchToTab(tabs[which].id) }
+            .setPositiveButton("＋ New tab") { _, _ -> createTab() }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun showBrowserMenu() {
         val options = arrayOf(
             "Reload page", "Save bookmark", "Bookmarks", "Browsing history",
