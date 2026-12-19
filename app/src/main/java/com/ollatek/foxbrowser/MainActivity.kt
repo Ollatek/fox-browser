@@ -1,6 +1,7 @@
 package com.ollatek.foxbrowser
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -13,6 +14,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -20,31 +22,48 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 
 class MainActivity : ComponentActivity() {
-    private lateinit var webView: WebView
+    private data class BrowserTab(
+        val id: Int,
+        val webView: WebView,
+        var title: String = "New tab"
+    )
+
+    private val tabs = mutableListOf<BrowserTab>()
+    private var nextTabId = 0
+    private var activeTabId = -1
+
     private lateinit var addressBar: EditText
     private lateinit var progressBar: ProgressBar
     private lateinit var pageTitle: TextView
+    private lateinit var tabStrip: LinearLayout
+    private lateinit var pageContainer: LinearLayout
     private val homeUrl = "https://www.google.com"
 
-    @SuppressLint("SetJavaScriptEnabled")
+    private val activeTab: BrowserTab?
+        get() = tabs.firstOrNull { it.id == activeTabId }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.WHITE)
         }
+
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(6))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
             setBackgroundColor(Color.rgb(22, 25, 35))
         }
+
         val brand = TextView(this).apply {
             text = "FOX"
             textSize = 18f
             setTextColor(Color.WHITE)
-            setPadding(0, 0, dp(10), 0)
+            setPadding(0, 0, dp(8), 0)
         }
+
         addressBar = EditText(this).apply {
             hint = "Search or enter website"
             textSize = 14f
@@ -52,77 +71,75 @@ class MainActivity : ComponentActivity() {
             imeOptions = EditorInfo.IME_ACTION_GO
             setTextColor(Color.BLACK)
             setHintTextColor(Color.GRAY)
-            setPadding(dp(12), 0, dp(12), 0)
+            setPadding(dp(10), 0, dp(10), 0)
             setBackgroundColor(Color.WHITE)
         }
-        val goButton = makeButton("Go") { loadFromAddressBar() }
+
         header.addView(brand)
         header.addView(addressBar, LinearLayout.LayoutParams(0, dp(44), 1f))
-        header.addView(goButton)
+        header.addView(makeButton("Go") { loadFromAddressBar() })
 
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        tabStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setBackgroundColor(Color.rgb(238, 240, 244))
+        }
+        val tabScroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(tabStrip)
+        }
+        val tabHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(tabScroller, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(makeButton("+") { createTab() })
+        }
+
+        progressBar = ProgressBar(
+            this, null, android.R.attr.progressBarStyleHorizontal
+        ).apply {
             max = 100
             progress = 0
+            visibility = View.GONE
         }
+
         pageTitle = TextView(this).apply {
             text = "Ready to browse"
             textSize = 12f
             setTextColor(Color.DKGRAY)
-            setPadding(dp(12), dp(4), dp(12), dp(4))
+            setPadding(dp(12), dp(5), dp(12), dp(5))
             maxLines = 1
         }
-        webView = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.javaScriptCanOpenWindowsAutomatically = false
-            settings.setSupportMultipleWindows(false)
-            settings.builtInZoomControls = true
-            settings.displayZoomControls = false
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(
-                    view: WebView?, request: WebResourceRequest?
-                ): Boolean = false
-                override fun onPageStarted(
-                    view: WebView?, url: String?, favicon: android.graphics.Bitmap?
-                ) {
-                    url?.let { addressBar.setText(it) }
-                    pageTitle.text = "Loading…"
-                }
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    url?.let { addressBar.setText(it) }
-                    pageTitle.text = view?.title ?: "Page loaded"
-                }
-            }
-            webChromeClient = object : WebChromeClient() {
-                override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    progressBar.progress = newProgress
-                    progressBar.visibility =
-                        if (newProgress in 1..99) View.VISIBLE else View.GONE
-                }
-                override fun onReceivedTitle(view: WebView?, title: String?) {
-                    pageTitle.text = title ?: "Fox Browser"
-                }
-            }
+
+        pageContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
         }
+
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             setBackgroundColor(Color.rgb(245, 246, 249))
         }
-        toolbar.addView(makeButton("‹") { if (webView.canGoBack()) webView.goBack() })
-        toolbar.addView(makeButton("›") { if (webView.canGoForward()) webView.goForward() })
-        toolbar.addView(makeButton("↻") { webView.reload() })
-        toolbar.addView(makeButton("Home") { webView.loadUrl(homeUrl) })
+        toolbar.addView(makeButton("‹") {
+            activeTab?.webView?.let { if (it.canGoBack()) it.goBack() }
+        })
+        toolbar.addView(makeButton("›") {
+            activeTab?.webView?.let { if (it.canGoForward()) it.goForward() }
+        })
+        toolbar.addView(makeButton("↻") { activeTab?.webView?.reload() })
+        toolbar.addView(makeButton("Home") { activeTab?.webView?.loadUrl(homeUrl) })
         toolbar.addView(makeButton("Share") { shareCurrentPage() })
 
         root.addView(header)
+        root.addView(tabHeader)
         root.addView(progressBar, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(3)
         ))
         root.addView(pageTitle)
-        root.addView(webView, LinearLayout.LayoutParams(
+        root.addView(pageContainer, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         root.addView(toolbar)
@@ -135,14 +152,159 @@ class MainActivity : ComponentActivity() {
                 true
             } else false
         }
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
-                else finish()
+                val webView = activeTab?.webView
+                when {
+                    webView?.canGoBack() == true -> webView.goBack()
+                    tabs.size > 1 -> closeTab(activeTabId)
+                    else -> finish()
+                }
             }
         })
-        if (savedInstanceState == null) webView.loadUrl(homeUrl)
-        else webView.restoreState(savedInstanceState)
+
+        val restoredUrls = savedInstanceState?.getStringArrayList(STATE_TAB_URLS)
+        if (!restoredUrls.isNullOrEmpty()) {
+            restoredUrls.forEach { createTab(it, load = false) }
+            val selected = savedInstanceState.getInt(STATE_ACTIVE_TAB, tabs.first().id)
+            switchToTab(if (tabs.any { it.id == selected }) selected else tabs.first().id)
+            tabs.forEach { tab ->
+                if (tab.webView.url.isNullOrBlank()) tab.webView.loadUrl(homeUrl)
+            }
+        } else {
+            createTab(homeUrl)
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createTab(initialUrl: String = homeUrl, load: Boolean = true) {
+        val webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?, request: WebResourceRequest?
+                ): Boolean = false
+
+                override fun onPageStarted(
+                    view: WebView?, url: String?, favicon: android.graphics.Bitmap?
+                ) {
+                    if (activeTab?.webView === view) {
+                        url?.let { addressBar.setText(it) }
+                        pageTitle.text = "Loading…"
+                        progressBar.visibility = View.VISIBLE
+                    }
+                    updateTabLabelFor(view)
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    updateTabLabelFor(view)
+                    if (activeTab?.webView === view) {
+                        url?.let { addressBar.setText(it) }
+                        pageTitle.text = view?.title ?: "Page loaded"
+                    }
+                }
+            }
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    if (activeTab?.webView === view) {
+                        progressBar.progress = newProgress
+                        progressBar.visibility =
+                            if (newProgress in 1..99) View.VISIBLE else View.GONE
+                    }
+                }
+
+                override fun onReceivedTitle(view: WebView?, title: String?) {
+                    val tab = tabs.firstOrNull { it.webView === view } ?: return
+                    tab.title = title?.takeIf { it.isNotBlank() } ?: "New tab"
+                    refreshTabStrip()
+                    if (activeTabId == tab.id) pageTitle.text = tab.title
+                }
+            }
+        }
+
+        val tab = BrowserTab(nextTabId++, webView)
+        tabs.add(tab)
+        switchToTab(tab.id)
+        refreshTabStrip()
+        if (load) webView.loadUrl(initialUrl)
+    }
+
+    private fun switchToTab(tabId: Int) {
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        activeTabId = tabId
+        (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
+        pageContainer.removeAllViews()
+        pageContainer.addView(tab.webView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        addressBar.setText(tab.webView.url.orEmpty())
+        pageTitle.text = tab.webView.title ?: tab.title
+        progressBar.visibility = View.GONE
+        refreshTabStrip()
+    }
+
+    private fun closeTab(tabId: Int) {
+        val index = tabs.indexOfFirst { it.id == tabId }
+        if (index < 0) return
+        val closing = tabs[index]
+        pageContainer.removeView(closing.webView)
+        closing.webView.stopLoading()
+        closing.webView.destroy()
+        tabs.removeAt(index)
+
+        if (tabs.isEmpty()) {
+            createTab()
+            return
+        }
+        if (activeTabId == tabId) {
+            val nextIndex = (index - 1).coerceAtLeast(0).coerceAtMost(tabs.lastIndex)
+            switchToTab(tabs[nextIndex].id)
+        } else {
+            refreshTabStrip()
+        }
+    }
+
+    private fun refreshTabStrip() {
+        if (!::tabStrip.isInitialized) return
+        tabStrip.removeAllViews()
+        tabs.forEach { tab ->
+            val selected = tab.id == activeTabId
+            val tabButton = Button(this).apply {
+                text = (if (selected) "● " else "") +
+                    tab.title.take(13) + "  ×"
+                textSize = 11f
+                isAllCaps = false
+                minHeight = dp(38)
+                setPadding(dp(8), 0, dp(8), 0)
+                setTextColor(if (selected) Color.WHITE else Color.DKGRAY)
+                setBackgroundColor(
+                    if (selected) Color.rgb(42, 49, 67) else Color.rgb(225, 228, 234)
+                )
+                setOnClickListener {
+                    if (tab.id == activeTabId) closeTab(tab.id)
+                    else switchToTab(tab.id)
+                }
+            }
+            tabStrip.addView(tabButton, LinearLayout.LayoutParams(
+                dp(142), dp(38)
+            ).apply { marginEnd = dp(5) })
+        }
+    }
+
+    private fun updateTabLabelFor(view: WebView?) {
+        val tab = tabs.firstOrNull { it.webView === view } ?: return
+        tab.title = view?.title?.takeIf { it.isNotBlank() } ?: "New tab"
+        refreshTabStrip()
     }
 
     private fun loadFromAddressBar() {
@@ -153,17 +315,17 @@ class MainActivity : ComponentActivity() {
             input.contains(".") && !input.contains(" ") -> "https://$input"
             else -> "https://www.google.com/search?q=" + android.net.Uri.encode(input)
         }
-        webView.loadUrl(url)
+        activeTab?.webView?.loadUrl(url)
         addressBar.clearFocus()
     }
 
     private fun shareCurrentPage() {
-        val url = webView.url ?: return
-        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        val url = activeTab?.webView?.url ?: return
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_TEXT, url)
+            putExtra(Intent.EXTRA_TEXT, url)
         }
-        startActivity(android.content.Intent.createChooser(sendIntent, "Share page"))
+        startActivity(Intent.createChooser(sendIntent, "Share page"))
     }
 
     private fun makeButton(label: String, action: () -> Unit): Button =
@@ -171,6 +333,7 @@ class MainActivity : ComponentActivity() {
             text = label
             textSize = 12f
             isAllCaps = false
+            minWidth = dp(42)
             setPadding(dp(5), 0, dp(5), 0)
             setOnClickListener { action() }
         }
@@ -179,15 +342,25 @@ class MainActivity : ComponentActivity() {
         (value * resources.displayMetrics.density).toInt()
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putStringArrayList(
+            STATE_TAB_URLS,
+            ArrayList(tabs.map { it.webView.url ?: homeUrl })
+        )
+        outState.putInt(STATE_ACTIVE_TAB, activeTabId)
         super.onSaveInstanceState(outState)
-        if (::webView.isInitialized) webView.saveState(outState)
     }
 
     override fun onDestroy() {
-        if (::webView.isInitialized) {
-            webView.stopLoading()
-            webView.destroy()
+        tabs.forEach {
+            it.webView.stopLoading()
+            it.webView.destroy()
         }
+        tabs.clear()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val STATE_TAB_URLS = "fox_tab_urls"
+        private const val STATE_ACTIVE_TAB = "fox_active_tab"
     }
 }
