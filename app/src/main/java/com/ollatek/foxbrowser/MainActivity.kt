@@ -415,8 +415,15 @@ class MainActivity : ComponentActivity() {
         mimeType: String?
     ) {
         try {
+            val downloadUri = Uri.parse(url)
+            if (downloadUri.scheme != "http" && downloadUri.scheme != "https") {
+                Toast.makeText(this, "This download link is not supported", Toast.LENGTH_LONG).show()
+                return
+            }
+
             val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-            val request = DownloadManager.Request(Uri.parse(url)).apply {
+            val sourcePage = activeTab?.webView?.url
+            val request = DownloadManager.Request(downloadUri).apply {
                 setTitle(fileName)
                 setDescription("Downloading with Fox Browser")
                 setNotificationVisibility(
@@ -429,16 +436,32 @@ class MainActivity : ComponentActivity() {
                     Environment.DIRECTORY_DOWNLOADS,
                     fileName
                 )
-                mimeType?.let { setMimeType(it) }
-                val cookie = android.webkit.CookieManager.getInstance().getCookie(url)
+                if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
+
+                // Many download hosts reject direct requests unless browser session
+                // cookies, user agent and the page that initiated the download are sent.
+                val cookieManager = android.webkit.CookieManager.getInstance()
+                cookieManager.flush()
+                val cookie = cookieManager.getCookie(url)
                 if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
                 if (!userAgent.isNullOrBlank()) addRequestHeader("User-Agent", userAgent)
+                if (!sourcePage.isNullOrBlank()) addRequestHeader("Referer", sourcePage)
+                addRequestHeader("Accept", "*/*")
             }
+
             val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-            manager.enqueue(request)
-            Toast.makeText(this, "Download started: $fileName", Toast.LENGTH_LONG).show()
+            val downloadId = manager.enqueue(request)
+            if (downloadId == -1L) {
+                Toast.makeText(this, "Android could not start this download", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this, "Download started: $fileName", Toast.LENGTH_LONG).show()
+            }
         } catch (e: Exception) {
-            Toast.makeText(this, "Unable to download this file", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                "Unable to start download: ${e.localizedMessage ?: "check the download link"}",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
