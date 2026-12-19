@@ -43,6 +43,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.activity.OnBackPressedCallback
 import org.xmlpull.v1.XmlPullParser
 import java.net.HttpURLConnection
@@ -69,6 +70,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var tabStrip: LinearLayout
     private lateinit var tabOverviewLabel: TextView
     private lateinit var pageContainer: LinearLayout
+    private lateinit var pullToRefresh: SwipeRefreshLayout
+    private val homeRecoveryAttempts = mutableSetOf<Int>()
     private lateinit var accountAvatar: ImageView
     private lateinit var accountLabel: TextView
     private val homeUrl = "https://fox.browser/home"
@@ -294,7 +297,30 @@ class MainActivity : ComponentActivity() {
         root.addView(tabHeader)
         root.addView(progressBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)))
         root.addView(pageTitle)
-        root.addView(pageContainer, LinearLayout.LayoutParams(
+        pullToRefresh = SwipeRefreshLayout(this).apply {
+            setColorSchemeColors(orange)
+            setProgressBackgroundColorSchemeColor(Color.WHITE)
+            setOnChildScrollUpCallback { _, _ ->
+                activeTab?.webView?.canScrollVertically(-1) == true
+            }
+            setOnRefreshListener {
+                val webView = activeTab?.webView
+                if (webView == null) {
+                    isRefreshing = false
+                } else {
+                    progressBar.visibility = View.VISIBLE
+                    if (webView.url == homeUrl || webView.url.isNullOrBlank() || webView.url == "about:blank") {
+                        loadHomePage()
+                    } else {
+                        webView.reload()
+                    }
+                }
+            }
+        }
+        pullToRefresh.addView(pageContainer, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(pullToRefresh, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         root.addView(bottomBar, LinearLayout.LayoutParams(
@@ -635,8 +661,33 @@ class MainActivity : ComponentActivity() {
                         return
                     }
                     if (activeTab?.webView === view) {
-                        if (url == homeUrl) { addressBar.setText(""); pageTitle.text = "Fox Home"; fetchGlobalNews(view) }
-                        else { url?.let { addressBar.setText(it) }; pageTitle.text = view?.title ?: "Page loaded"; recordHistory(view?.title.orEmpty(), url.orEmpty()) }
+                        pullToRefresh.isRefreshing = false
+                        if (url == homeUrl) {
+                            addressBar.setText("")
+                            pageTitle.text = "Fox Home"
+                            fetchGlobalNews(view)
+                            val tab = tabs.firstOrNull { it.webView === view }
+                            if (tab != null) {
+                                view?.evaluateJavascript(
+                                    "(function(){var b=document.body;return !b||!b.children.length||!b.innerText.trim();})()"
+                                ) { result ->
+                                    if (result == "true" && homeRecoveryAttempts.add(tab.id)) {
+                                        view?.postDelayed({
+                                            if (tabs.any { it.id == tab.id } && activeTab?.id == tab.id) {
+                                                loadHomeInto(tab.webView)
+                                            }
+                                        }, 350L)
+                                    } else if (result == "false") {
+                                        homeRecoveryAttempts.remove(tab.id)
+                                    }
+                                }
+                            }
+                        } else {
+                            pullToRefresh.isRefreshing = false
+                            url?.let { addressBar.setText(it) }
+                            pageTitle.text = view?.title ?: "Page loaded"
+                            recordHistory(view?.title.orEmpty(), url.orEmpty())
+                        }
                     }
                 }
             }
@@ -670,8 +721,8 @@ class MainActivity : ComponentActivity() {
         refreshTabStrip()
         if (load) {
             // Attach and lay out the WebView before loading its first document.
-            webView.post {
-                if (tabs.any { it.webView === webView }) {
+            pageContainer.post {
+                if (tabs.any { it.webView === webView } && webView.parent === pageContainer) {
                     if (initialUrl == homeUrl) {
                         if (activeTab?.webView === webView) loadHomePage()
                         else webView.loadDataWithBaseURL(homeUrl, homePageHtml(), "text/html", "UTF-8", null)
@@ -1053,6 +1104,7 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
         pageContainer.animate().alpha(1f).translationX(0f).setDuration(190).start()
+        pullToRefresh.isRefreshing = false
         addressBar.setText(if (tab.webView.url == homeUrl) "" else tab.webView.url.orEmpty())
         pageTitle.text = if (tab.webView.url == homeUrl) "Fox Home" else (tab.webView.title ?: tab.title)
         progressBar.visibility = View.GONE
@@ -1071,6 +1123,7 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
         }
         pageContainer.removeView(closing.webView)
         closing.webView.stopLoading()
+        homeRecoveryAttempts.remove(closing.id)
         closing.webView.destroy()
         tabs.removeAt(index)
         persistOpenTabs()
