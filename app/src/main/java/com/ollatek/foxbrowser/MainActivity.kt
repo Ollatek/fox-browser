@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
 
         val topArea = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setPadding(dp(16), dp(6), dp(16), dp(6))
             setBackgroundColor(navy)
         }
 
@@ -176,13 +176,13 @@ class MainActivity : ComponentActivity() {
         addressRow.addView(goButton)
         val addressParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(54)
-        ).apply { topMargin = dp(16) }
+        ).apply { topMargin = dp(9) }
         topArea.addView(addressRow, addressParams)
 
         val quickActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(12), 0, 0)
+            setPadding(0, dp(7), 0, 0)
         }
         fun topAction(symbol: String, label: String, action: () -> Unit) =
             LinearLayout(this).apply {
