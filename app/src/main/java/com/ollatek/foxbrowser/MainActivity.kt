@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var pullToRefresh: SwipeRefreshLayout
     private val homeRecoveryAttempts = mutableSetOf<Int>()
     private var startupHomePending = true
+    private var startupHomeLoadIssued = false
     private lateinit var accountAvatar: ImageView
     private lateinit var accountLabel: TextView
     private val homeUrl = "https://fox.browser/home"
@@ -385,7 +386,10 @@ class MainActivity : ComponentActivity() {
             val currentUrl = tab?.webView?.url
             if (tab != null && (currentUrl.isNullOrBlank() || currentUrl == "about:blank" || currentUrl == homeUrl)) {
                 startupHomePending = true
-                loadHomePage()
+                if (!startupHomeLoadIssued) {
+                    startupHomeLoadIssued = true
+                    loadHomePage()
+                }
             } else {
                 startupHomePending = false
             }
@@ -472,7 +476,10 @@ class MainActivity : ComponentActivity() {
             val url = tab?.webView?.url
             if (startupHomePending && tab != null &&
                 (url.isNullOrBlank() || url == "about:blank")) {
-                loadHomePage()
+                if (!startupHomeLoadIssued) {
+                    startupHomeLoadIssued = true
+                    loadHomePage()
+                }
                 splashHandler.postDelayed({
                     if (startupHomePending) {
                         // Last-resort visual fallback; the homepage request has
@@ -683,7 +690,10 @@ class MainActivity : ComponentActivity() {
                     // Fox Home, immediately replace that empty document.
                     if (url == "about:blank" && startupHomePending &&
                         activeTab?.webView === view) {
-                        loadHomePage()
+                        if (!startupHomeLoadIssued) {
+                            startupHomeLoadIssued = true
+                            loadHomePage()
+                        }
                         return
                     }
                     if (!url.isNullOrBlank() && url != "about:blank") {
@@ -765,7 +775,10 @@ class MainActivity : ComponentActivity() {
             pageContainer.post {
                 if (tabs.any { it.webView === webView }) {
                     if (initialUrl == homeUrl) {
-                        if (activeTab?.webView === webView) loadHomePage()
+                        if (activeTab?.webView === webView) {
+                            if (!startupHomeLoadIssued) startupHomeLoadIssued = true
+                            loadHomePage()
+                        }
                         else webView.loadDataWithBaseURL(homeUrl, homePageHtml(), "text/html", "UTF-8", null)
                     } else webView.loadUrl(initialUrl)
                 }
