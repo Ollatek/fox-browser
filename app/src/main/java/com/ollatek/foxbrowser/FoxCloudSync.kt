@@ -13,7 +13,7 @@ import java.util.TimeZone
 internal object FoxCloudSync {
     private fun now(): String = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
     private const val BASE = "https://yhqlbdpgdadapdqvcohp.supabase.co"
-    private const val API_KEY = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_h1YyCq"
+    private const val API_KEY = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_hYyCq"
     private const val PREFS = "fox_cloud_sync"
 
     data class Group(val id: String, val name: String, val sourceDeviceId: String?)
