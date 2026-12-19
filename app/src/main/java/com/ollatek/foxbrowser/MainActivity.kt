@@ -2,6 +2,8 @@ package com.ollatek.foxbrowser
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.app.DownloadManager
 import android.database.Cursor
 import android.net.Uri
@@ -25,6 +27,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebSettings
 import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
@@ -38,10 +41,12 @@ class MainActivity : ComponentActivity() {
     private data class BrowserTab(
         val id: Int,
         val webView: WebView,
-        var title: String = "New tab"
+        var title: String = "New tab",
+        var desktopMode: Boolean = false
     )
 
     private val tabs = mutableListOf<BrowserTab>()
+    private val recentlyClosedTabs = ArrayDeque<Pair<String, String>>()
     private var nextTabId = 0
     private var activeTabId = -1
 
