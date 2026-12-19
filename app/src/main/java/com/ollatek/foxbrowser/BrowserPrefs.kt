@@ -16,6 +16,7 @@ object BrowserPrefs {
     const val KEY_IMAGES = "privacy_images"
     const val KEY_HTTPS_ONLY = "security_https_only"
     const val KEY_SAFE_BROWSING = "security_safe_browsing"
+    const val KEY_TRACKER_BLOCKING = "privacy_tracker_blocking"
 
     private fun store(context: Context): SharedPreferences =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
