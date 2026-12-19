@@ -680,7 +680,7 @@ class MainActivity : ComponentActivity() {
                     if (request?.isForMainFrame == true &&
                         BrowserPrefs.privacyEnabled(this@MainActivity, BrowserPrefs.KEY_HTTPS_ONLY, false) &&
                         targetUri.scheme.equals("http", ignoreCase = true)) {
-                        val secureUri = targetUri.buildUpon().scheme("https").port(-1).build()
+                        val secureUri = Uri.parse(target.replaceFirst("http://", "https://", ignoreCase = true))
                         view?.loadUrl(secureUri.toString())
                         Toast.makeText(this@MainActivity, "Trying secure HTTPS connection", Toast.LENGTH_SHORT).show()
                         return true
