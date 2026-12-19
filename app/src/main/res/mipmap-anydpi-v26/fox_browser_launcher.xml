@@ -4,6 +4,9 @@
     <foreground>
         <inset
             android:drawable="@drawable/fox_browser_launcher_foreground"
-            android:inset="0%" />
+            android:insetLeft="19.4%"
+            android:insetTop="19.4%"
+            android:insetRight="19.4%"
+            android:insetBottom="19.4%" />
     </foreground>
 </adaptive-icon>
