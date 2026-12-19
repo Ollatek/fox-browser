@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Build
 import android.view.Gravity
+import android.widget.FrameLayout
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -86,6 +87,20 @@ class MainActivity : ComponentActivity() {
     private val supabasePublishableKey = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_hYyCq"
     private data class NewsReaderRequest(val url: String, val title: String, val source: String, val published: String, val image: String)
     private var pendingNewsReader: NewsReaderRequest? = null
+    private var splashOverlay: View? = null
+    private var splashProgressView: ProgressBar? = null
+    private var splashStartedAt = 0L
+    private var splashProgress = 0
+    private var splashPageReady = false
+    private val splashHandler = Handler(Looper.getMainLooper())
+    private val splashProgressTicker = object : Runnable {
+        override fun run() {
+            if (splashOverlay == null || splashPageReady) return
+            splashProgress = (splashProgress + 2).coerceAtMost(88)
+            splashProgressView?.setProgress(splashProgress, true)
+            splashHandler.postDelayed(this, 55L)
+        }
+    }
 
     private val activeTab: BrowserTab?
         get() = tabs.firstOrNull { it.id == activeTabId }
@@ -293,7 +308,12 @@ class MainActivity : ComponentActivity() {
             view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
             insets
         }
-        setContentView(root)
+        val appFrame = FrameLayout(this)
+        appFrame.addView(root, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        setContentView(appFrame)
+        showAnimatedSplash(appFrame)
 
         addressBar.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -331,6 +351,69 @@ class MainActivity : ComponentActivity() {
                 switchToTab(tabs.first().id)
             }
         }
+    }
+
+    private fun showAnimatedSplash(host: FrameLayout) {
+        splashStartedAt = System.currentTimeMillis()
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(5, 12, 62))
+            isClickable = true
+            isFocusable = true
+        }
+        val artwork = ImageView(this).apply {
+            setImageResource(R.drawable.fox_browser_splash)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Fox Browser splash screen"
+            alpha = 0f
+            scaleX = 0.96f
+            scaleY = 0.96f
+        }
+        overlay.addView(artwork, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        val meter = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            isIndeterminate = false
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFFFF7138.toInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x665A77C8)
+        }
+        splashProgressView = meter
+        val meterWidth = (resources.displayMetrics.widthPixels * 0.42f).toInt()
+        overlay.addView(meter, FrameLayout.LayoutParams(
+            meterWidth, dp(5), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply {
+            bottomMargin = (resources.displayMetrics.heightPixels * 0.18f).toInt()
+        })
+        host.addView(overlay, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        splashOverlay = overlay
+        artwork.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        meter.alpha = 0f
+        meter.animate().alpha(1f).setStartDelay(450L).setDuration(350L).start()
+        splashHandler.post(splashProgressTicker)
+        splashHandler.postDelayed({ completeSplashWhenReady() }, 6500L)
+    }
+
+    private fun completeSplashWhenReady() {
+        if (splashOverlay == null || splashPageReady) return
+        splashPageReady = true
+        splashHandler.removeCallbacks(splashProgressTicker)
+        val minimumDisplayTime = 1250L
+        val remaining = (minimumDisplayTime - (System.currentTimeMillis() - splashStartedAt)).coerceAtLeast(0L)
+        splashHandler.postDelayed({
+            val overlay = splashOverlay ?: return@postDelayed
+            splashProgress = 100
+            splashProgressView?.setProgress(100, true)
+            overlay.animate().alpha(0f).setStartDelay(180L).setDuration(420L)
+                .withEndAction {
+                    (overlay.parent as? ViewGroup)?.removeView(overlay)
+                    splashOverlay = null
+                    splashProgressView = null
+                }.start()
+        }, remaining)
     }
 
     private fun restorePersistedOpenTabs(): List<JSONObject> {
@@ -506,6 +589,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
+                    completeSplashWhenReady()
                     updateTabLabelFor(view)
                     val request = pendingNewsReader
                     // The publisher may redirect the article URL (for example, to a
