@@ -360,15 +360,44 @@ class MainActivity : ComponentActivity() {
             isClickable = true
             isFocusable = true
         }
-        val artwork = ImageView(this).apply {
-            setImageResource(R.drawable.fox_browser_splash)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "Fox Browser splash screen"
-            alpha = 0f
-            scaleX = 0.96f
-            scaleY = 0.96f
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(20), dp(28), dp(20))
         }
-        overlay.addView(artwork, FrameLayout.LayoutParams(
+        val artwork = ImageView(this).apply {
+            setImageResource(R.drawable.fox_browser_generated)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Fox Browser fox and globe emblem"
+            alpha = 0f
+            scaleX = 0.72f
+            scaleY = 0.72f
+        }
+        content.addView(artwork, LinearLayout.LayoutParams(dp(184), dp(184)))
+        val brand = TextView(this).apply {
+            text = "FOX BROWSER"
+            textSize = 25f
+            letterSpacing = 0.16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            alpha = 0f
+        }
+        content.addView(brand, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(18) })
+        val tagline = TextView(this).apply {
+            text = "BROWSE BEYOND THE ORDINARY"
+            textSize = 10f
+            letterSpacing = 0.18f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF9EB5D7.toInt())
+            alpha = 0f
+        }
+        content.addView(tagline, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(9) })
+        overlay.addView(content, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
         val meter = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -379,21 +408,24 @@ class MainActivity : ComponentActivity() {
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x665A77C8)
         }
         splashProgressView = meter
-        val meterWidth = (resources.displayMetrics.widthPixels * 0.42f).toInt()
+        val meterWidth = (resources.displayMetrics.widthPixels * 0.48f).toInt()
         overlay.addView(meter, FrameLayout.LayoutParams(
             meterWidth, dp(5), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
-            bottomMargin = (resources.displayMetrics.heightPixels * 0.18f).toInt()
+            bottomMargin = (resources.displayMetrics.heightPixels * 0.12f).toInt()
         })
         host.addView(overlay, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
         splashOverlay = overlay
-        artwork.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650L)
-            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        artwork.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(700L)
+            .setInterpolator(android.view.animation.OvershootInterpolator(0.8f)).start()
+        brand.animate().alpha(1f).setStartDelay(320L).setDuration(500L).start()
+        tagline.animate().alpha(1f).setStartDelay(550L).setDuration(450L).start()
         meter.alpha = 0f
-        meter.animate().alpha(1f).setStartDelay(450L).setDuration(350L).start()
+        meter.animate().alpha(1f).setStartDelay(650L).setDuration(350L).start()
         splashHandler.post(splashProgressTicker)
+        // Do not keep the user on the splash if a restored website is slow.
         splashHandler.postDelayed({ completeSplashWhenReady() }, 6500L)
     }
 
