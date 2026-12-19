@@ -289,14 +289,9 @@ class MainActivity : ComponentActivity() {
                 ): Boolean {
                     val targetUri = request?.url ?: return false
                     val target = targetUri.toString()
-                    // Google blocks OAuth sign-in inside many embedded WebViews.
-                    // Hand top-level Google account sign-in pages to Android's
-                    // browser Custom Tab, where the user's existing browser
-                    // Google session/account chooser can be used.
-                    if (request.isForMainFrame && isGoogleAccountSignIn(targetUri)) {
-                        openGoogleSignIn(targetUri)
-                        return true
-                    }
+                    // Keep Google sign-in navigation inside Fox Browser.
+                    // Some Google OAuth flows may still reject embedded WebViews;
+                    // that restriction is imposed by Google, not by this browser.
                     when (target) {
                         "fox://bookmarks" -> { showSavedPages(false); return true }
                         "fox://history" -> { showSavedPages(true); return true }
@@ -361,23 +356,6 @@ class MainActivity : ComponentActivity() {
         refreshTabStrip()
         if (load) {
             if (initialUrl == homeUrl) loadHomePage() else webView.loadUrl(initialUrl)
-        }
-    }
-
-    private fun isGoogleAccountSignIn(uri: Uri): Boolean {
-        val host = uri.host?.lowercase() ?: return false
-        return host == "accounts.google.com" ||
-            host == "accounts.google.co.uk" ||
-            host == "accounts.google.com.ng"
-    }
-
-    private fun openGoogleSignIn(uri: Uri) {
-        try {
-            // Use the Android default browser so Google can use its own
-            // authenticated session and present its supported account chooser.
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        } catch (_: Exception) {
-            Toast.makeText(this, "Unable to open Google sign-in", Toast.LENGTH_LONG).show()
         }
     }
 
