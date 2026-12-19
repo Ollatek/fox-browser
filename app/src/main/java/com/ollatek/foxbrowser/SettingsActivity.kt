@@ -97,18 +97,9 @@ class SettingsActivity : ComponentActivity() {
         row("⌨", "Autofill and passwords", "Android Autofill service", "Use a trusted password manager to fill sign-in forms.") { openAutofillSettings() }
 
         section("ADVANCED", "More control over your browsing experience")
-        row("▦", "Tabs and tab groups", "Tab management", "Manage open tabs, inactive tabs and tab group preferences.") {
-            info("Tabs and tab groups", "Tabs you have not used for 21 days are moved automatically into the Inactive tabs area in the tab switcher. You can restore them at any time. Tab groups and cross-device sync are not yet available.")
+        row("▦", "Tabs and tab groups", "Tab management", "Manage inactive tabs and tab group preferences.") {
+            startActivity(Intent(this, TabsAndGroupsActivity::class.java))
         }
-        row("◷", "Move inactive tabs", "After 21 days", "Automatically move tabs you have not used for 21 days into Inactive tabs.") {
-            info("Move inactive tabs", "Fox Browser automatically archives an open tab after it has not been selected for 21 days. Archived tabs appear in the Inactive tabs section of the tab switcher and can be restored.")
-        }
-        toggleRow(
-            "⇄",
-            "Automatically open tab groups from other devices",
-            "Save your preference for future Fox account tab sync.",
-            "auto_open_remote_tab_groups"
-        )
         row("♧", "Notifications", "Browser notifications", "Manage Fox Browser notification permission in Android.") { openAppNotifications() }
         row("◐", "Appearance", BrowserPrefs.theme(this), "Choose a light, dark or system theme.") {
             choose("Appearance", themes, BrowserPrefs.theme(this)) { BrowserPrefs.setTheme(this, it); render() }
