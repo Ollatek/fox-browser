@@ -671,8 +671,15 @@ class MainActivity : ComponentActivity() {
                     view: WebView?, url: String?, favicon: android.graphics.Bitmap?
                 ) {
                     if (activeTab?.webView === view) {
-                        if (url == homeUrl) addressBar.setText("")
-                        else url?.let { addressBar.setText(it) }
+                        if (url == homeUrl) {
+                            addressBar.setText("")
+                            // Start refreshing headlines as soon as Fox Home navigation
+                            // begins, rather than waiting for the full page-finished event.
+                            // The finished callback below remains a safe fallback.
+                            fetchGlobalNews(view)
+                        } else {
+                            url?.let { addressBar.setText(it) }
+                        }
                         pageTitle.text = if (url == homeUrl) "Fox Home" else "Loading…"
                         progressBar.visibility = View.VISIBLE
                     }
@@ -1028,8 +1035,8 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
                 val sourceArticles = JSONArray()
                 try {
                     val connection = URL(feedUrl).openConnection() as HttpURLConnection
-                    connection.connectTimeout = 1800
-                    connection.readTimeout = 1800
+                    connection.connectTimeout = 1200
+                    connection.readTimeout = 1400
                     connection.requestMethod = "GET"
                     connection.setRequestProperty("User-Agent", "FoxBrowser/1.0 (Android)")
                     connection.setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
