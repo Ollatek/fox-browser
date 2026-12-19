@@ -2,6 +2,12 @@ package com.ollatek.foxbrowser
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.app.DownloadManager
+import android.database.Cursor
+import android.net.Uri
+import android.os.Environment
+import android.webkit.DownloadListener
+import android.webkit.URLUtil
 import android.app.AlertDialog
 import android.widget.Toast
 import org.json.JSONArray
@@ -152,6 +158,7 @@ class MainActivity : ComponentActivity() {
         toolbar.addView(navigationRow)
         toolbar.addView(libraryRow)
 
+        libraryRow.addView(makeButton("Downloads") { showDownloads() })
         root.addView(header)
         root.addView(tabHeader)
         root.addView(progressBar, LinearLayout.LayoutParams(
@@ -233,6 +240,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+
+            setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                startFileDownload(url, userAgent, contentDisposition, mimeType)
+            })
 
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -395,6 +406,117 @@ class MainActivity : ComponentActivity() {
             }
             .setNegativeButton("Close", null)
             .show()
+    }
+
+    private fun startFileDownload(
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
+        try {
+            val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+            val request = DownloadManager.Request(Uri.parse(url)).apply {
+                setTitle(fileName)
+                setDescription("Downloading with Fox Browser")
+                setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(true)
+                setDestinationInExternalFilesDir(
+                    this@MainActivity,
+                    Environment.DIRECTORY_DOWNLOADS,
+                    fileName
+                )
+                mimeType?.let { setMimeType(it) }
+                val cookie = android.webkit.CookieManager.getInstance().getCookie(url)
+                if (!cookie.isNullOrBlank()) addRequestHeader("Cookie", cookie)
+                if (!userAgent.isNullOrBlank()) addRequestHeader("User-Agent", userAgent)
+            }
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            manager.enqueue(request)
+            Toast.makeText(this, "Download started: $fileName", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Unable to download this file", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showDownloads() {
+        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        val cursor: Cursor = manager.query(DownloadManager.Query())
+        val ids = mutableListOf<Long>()
+        val labels = mutableListOf<String>()
+        try {
+            val idColumn = cursor.getColumnIndex(DownloadManager.COLUMN_ID)
+            val titleColumn = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
+            val statusColumn = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+            val downloadedColumn = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+            val totalColumn = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idColumn)
+                val title = cursor.getString(titleColumn) ?: "Downloaded file"
+                val status = cursor.getInt(statusColumn)
+                val downloaded = cursor.getLong(downloadedColumn)
+                val total = cursor.getLong(totalColumn)
+                val statusText = when (status) {
+                    DownloadManager.STATUS_PENDING -> "Waiting"
+                    DownloadManager.STATUS_RUNNING -> {
+                        if (total > 0) "Downloading " + (downloaded * 100 / total) + "%"
+                        else "Downloading"
+                    }
+                    DownloadManager.STATUS_PAUSED -> "Paused"
+                    DownloadManager.STATUS_SUCCESSFUL -> "Completed"
+                    DownloadManager.STATUS_FAILED -> "Failed"
+                    else -> "Unknown"
+                }
+                ids.add(id)
+                labels.add(title + "\n" + statusText)
+            }
+        } finally {
+            cursor.close()
+        }
+
+        if (ids.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Downloads")
+                .setMessage("No downloads yet. Files downloaded from websites will appear here.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Downloads")
+            .setItems(labels.toTypedArray()) { _, which ->
+                openDownloadedFile(manager, ids[which])
+            }
+            .setPositiveButton("Refresh", null)
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun openDownloadedFile(manager: DownloadManager, downloadId: Long) {
+        try {
+            val query = DownloadManager.Query().setFilterById(downloadId)
+            manager.query(query).use { cursor ->
+                if (!cursor.moveToFirst()) return
+                val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                if (cursor.getInt(statusIndex) != DownloadManager.STATUS_SUCCESSFUL) {
+                    Toast.makeText(this, "This download is not complete yet", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            }
+            val uri = manager.getUriForDownloadedFile(downloadId) ?: return
+            val mime = manager.getMimeTypeForDownloadedFile(downloadId) ?: "*/*"
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "No app found to open this file", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun shareCurrentPage() {
