@@ -27,6 +27,8 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import java.io.ByteArrayInputStream
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebSettings
@@ -640,6 +642,17 @@ class MainActivity : ComponentActivity() {
         return false
     }
 
+    private fun isKnownTrackerHost(host: String): Boolean {
+        val trackerDomains = setOf(
+            "doubleclick.net", "googlesyndication.com", "google-analytics.com",
+            "googletagmanager.com", "connect.facebook.net", "facebook.net",
+            "hotjar.com", "segment.io", "mixpanel.com", "clarity.ms",
+            "scorecardresearch.com", "adnxs.com", "adsrvr.org",
+            "taboola.com", "outbrain.com", "criteo.com", "quantserve.com"
+        )
+        return trackerDomains.any { host == it || host.endsWith(".$it") }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun createTab(initialUrl: String = homeUrl, load: Boolean = true) {
         val webView = WebView(this).apply {
@@ -672,6 +685,17 @@ class MainActivity : ComponentActivity() {
             }
 
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?, request: WebResourceRequest?
+                ): WebResourceResponse? {
+                    val host = request?.url?.host?.lowercase() ?: return null
+                    if (BrowserPrefs.privacyEnabled(this@MainActivity, BrowserPrefs.KEY_TRACKER_BLOCKING, true) &&
+                        isKnownTrackerHost(host)) {
+                        return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView?, request: WebResourceRequest?
                 ): Boolean {
