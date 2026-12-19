@@ -859,34 +859,158 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
     }
 
     private fun showBrowserMenu() {
-        val options = arrayOf(
-            "Reload page", "Save bookmark", "Bookmarks", "Browsing history",
-            "Downloads", "Share page", "Settings", "Find in page",
-            "Desktop site", "Copy page link", "Restore closed tab",
-            "Clear browsing data", "Add to reading list", "Reading list"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("Fox Browser")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> activeTab?.webView?.reload()
-                    1 -> addBookmark()
-                    2 -> showSavedPages(false)
-                    3 -> showSavedPages(true)
-                    4 -> showDownloads()
-                    5 -> shareCurrentPage()
-                    6 -> startActivity(Intent(this, SettingsActivity::class.java))
-                    7 -> showFindInPage()
-                    8 -> toggleDesktopSite()
-                    9 -> copyCurrentPageLink()
-                    10 -> restoreClosedTab()
-                    11 -> confirmClearBrowsingData()
-                    12 -> addToReadingList()
-                    13 -> showReadingList()
-                }
+        val navy = Color.rgb(13, 23, 39)
+        val navySoft = Color.rgb(25, 42, 64)
+        val orange = Color.rgb(245, 105, 55)
+        val ink = Color.rgb(29, 43, 62)
+        val muted = Color.rgb(119, 134, 153)
+        fun panel(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) =
+            android.graphics.drawable.GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = dp(radius).toFloat()
+                if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
             }
-            .show()
+
+        val actions: List<Triple<String, String, () -> Unit>> = listOf(
+            Triple("⟳", "Reload page", { activeTab?.webView?.reload() }),
+            Triple("☆", "Save bookmark", { addBookmark() }),
+            Triple("★", "Bookmarks", { showSavedPages(false) }),
+            Triple("◷", "History", { showSavedPages(true) }),
+            Triple("↓", "Downloads", { showDownloads() }),
+            Triple("↗", "Share page", { shareCurrentPage() }),
+            Triple("⚙", "Settings", { startActivity(Intent(this, SettingsActivity::class.java)) }),
+            Triple("⌕", "Find in page", { showFindInPage() }),
+            Triple("▣", "Desktop site", { toggleDesktopSite() }),
+            Triple("⧉", "Copy link", { copyCurrentPageLink() }),
+            Triple("↶", "Restore tab", { restoreClosedTab() }),
+            Triple("⌫", "Clear data", { confirmClearBrowsingData() }),
+            Triple("▤", "Save to reading list", { addToReadingList() }),
+            Triple("☷", "Reading list", { showReadingList() })
+        )
+
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = panel(Color.rgb(247, 249, 252), 24)
+            setPadding(dp(16), dp(10), dp(16), dp(18))
+        }
+        val handle = View(this).apply {
+            background = panel(0xFFD3DAE4.toInt(), 3)
+        }
+        sheet.addView(handle, LinearLayout.LayoutParams(dp(42), dp(4)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(13)
+        })
+
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(12))
+        }
+        val headingText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        headingText.addView(TextView(this).apply {
+            text = "Tools & features"
+            textSize = 19f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(ink)
+        })
+        headingText.addView(TextView(this).apply {
+            text = "Everything you need for a better browsing experience"
+            textSize = 11f
+            setTextColor(muted)
+            setPadding(0, dp(3), 0, 0)
+        })
+        heading.addView(headingText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        heading.addView(TextView(this).apply {
+            text = "×"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(muted)
+            background = panel(Color.WHITE, 20)
+            setOnClickListener { browserToolsDialog?.dismiss() }
+        }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        sheet.addView(heading)
+
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(TextView(this).apply {
+            text = "QUICK ACTIONS"
+            textSize = 10f
+            letterSpacing = 1.2f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(muted)
+            setPadding(dp(3), dp(3), 0, dp(9))
+        })
+
+        val grid = android.widget.GridLayout(this).apply {
+            columnCount = 2
+            useDefaultMargins = false
+        }
+        actions.forEachIndexed { index, item ->
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(11), dp(11), dp(8), dp(11))
+                background = panel(Color.WHITE, 15, 0xFFE8EDF3.toInt())
+                elevation = dp(1).toFloat()
+            }
+            val icon = TextView(this).apply {
+                text = item.first
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(if (index == 0) Color.WHITE else orange)
+                background = panel(if (index == 0) orange else 0xFFFFF0E9.toInt(), 12)
+            }
+            tile.addView(icon, LinearLayout.LayoutParams(dp(42), dp(42)))
+            tile.addView(TextView(this).apply {
+                text = item.second
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(ink)
+                maxLines = 2
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(9), 0, 0, 0)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            tile.setOnClickListener {
+                browserToolsDialog?.dismiss()
+                item.third.invoke()
+            }
+            val params = android.widget.GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(68)
+                columnSpec = android.widget.GridLayout.spec(index % 2, 1f)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+            grid.addView(tile, params)
+        }
+        content.addView(grid)
+        content.addView(TextView(this).apply {
+            text = "Fox Browser · More control, more privacy"
+            textSize = 10f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(3))
+        })
+        scroll.addView(content)
+        sheet.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
+        val dialog = AlertDialog.Builder(this).setView(sheet).create()
+        browserToolsDialog = dialog
+        dialog.setOnDismissListener { browserToolsDialog = null }
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setDimAmount(0.48f)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.78f).toInt())
+            setGravity(Gravity.BOTTOM)
+        }
     }
+
+    private var browserToolsDialog: AlertDialog? = null
 
     private fun addToReadingList() {
         val webView = activeTab?.webView ?: return
