@@ -416,6 +416,8 @@ class MainActivity : ComponentActivity() {
                 listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")
             host == "instagram.com" || host.endsWith(".instagram.com") ->
                 listOf("com.instagram.android")
+            host == "wikipedia.org" || host.endsWith(".wikipedia.org") ->
+                listOf("org.wikipedia")
             host == "chatgpt.com" || host.endsWith(".chatgpt.com") ->
                 listOf("com.openai.chatgpt")
             else -> return false
