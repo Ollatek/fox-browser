@@ -117,7 +117,7 @@ class FoxAccountActivity:ComponentActivity(){
         panel.addView(TextView(this).apply{text="Account sessions are encrypted on this device. Google sign-in requires the Google provider and redirect URL to be configured in Supabase.";textSize=11f;setTextColor(0xFF8290A2.toInt());setPadding(0,dp(16),0,0)})
         scroll.addView(panel);root.addView(scroll);setContentView(root)
     }
-    private fun field(h:String)=EditText(this).apply{hint=h;singleLine=true;textSize=14f;setPadding(dp(13),dp(12),dp(13),dp(12));background=android.graphics.drawable.GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(12).toFloat();setStroke(dp(1),0xFFE1E7EF.toInt())};layoutParams=lp(bottom=10)}
+    private fun field(h:String)=EditText(this).apply{hint=h;setSingleLine(true);textSize=14f;setPadding(dp(13),dp(12),dp(13),dp(12));background=android.graphics.drawable.GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(12).toFloat();setStroke(dp(1),0xFFE1E7EF.toInt())};layoutParams=lp(bottom=10)}
     private fun submit(){
         val e=email.text.toString().trim();val pw=password.text.toString();val n=name.text.toString().trim()
         if(!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()){status.text="Enter a valid email address.";return}
