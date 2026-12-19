@@ -417,7 +417,7 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
 <a class="site" href="https://www.instagram.com"><div class="ico instagram"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="ig" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#FFB02E"/><stop offset=".5" stop-color="#F02D75"/><stop offset="1" stop-color="#7655D9"/></linearGradient></defs><rect x="5" y="5" width="38" height="38" rx="11" fill="url(#ig)"/><rect x="13" y="13" width="22" height="22" rx="7" fill="none" stroke="#fff" stroke-width="3"/><circle cx="24" cy="24" r="5.5" fill="none" stroke="#fff" stroke-width="3"/><circle cx="32" cy="16" r="2" fill="#fff"/></svg></div><span>Instagram</span></a>
 <a class="site" href="https://www.wikipedia.org"><div class="ico wikipedia"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#fff" stroke="#30363d" stroke-width="2"/><path fill="#30363d" d="M8 17h9v2h-2l4 12 4-12h-2v-2h9v2h-2l4 12 4-12h-2v-2h6v2h-2l-7 17h-2l-5-13-5 13h-2l-7-17h-2z"/></svg></div><span>Wikipedia</span></a>
 <a class="site" href="https://chatgpt.com"><div class="ico chatgpt"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="#0D8B79" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" d="M24 7a9 9 0 0 1 8.8 7.2 9 9 0 0 1 7.1 12.5 9 9 0 0 1-5.1 11.8A9 9 0 0 1 22 42a9 9 0 0 1-10.4-7.1 9 9 0 0 1-3.1-13.8A9 9 0 0 1 17 9.4 9 9 0 0 1 24 7z"/><path fill="none" stroke="#0D8B79" stroke-width="3" stroke-linecap="round" d="M24 15v18m-8-13 16 9M16 29l16-9"/></svg></div><span>ChatGPT</span></a>
-</div><div class="news-head"><h2><span class="live-dot"></span>World News</h2><button class="refresh-news" onclick="window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div>
+</div><div class="news-head"><h2><span class="live-dot"></span>World News</h2><button class="refresh-news" onclick="setFoxNewsLoading();window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div><div id="news-updated" style="font-size:10px;color:#8793a2;margin:-7px 0 12px 2px">Checking global headlines…</div>
 <div id="fox-news-list" class="news-list"><div class="news-state">Loading the latest headlines from around the world…</div></div>
 <div class="section" style="margin-top:27px"><h2>Your browser tools</h2><span class="muted">Manage your browsing</span></div>
 <div class="tools">
@@ -428,12 +428,13 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
 </div><div class="tip"><b>Make the web yours</b><p>Save useful pages with ★ Save. Find them anytime in Bookmarks, or revisit pages from your History.</p></div></main>
 <footer>FOX BROWSER · Made for everyday browsing</footer>
 <script>
-function setFoxNewsLoading(){const el=document.getElementById('fox-news-list');if(el)el.innerHTML='<div class="news-state">Refreshing global headlines…</div>';}
-setInterval(()=>{if(window.FoxNews)window.FoxNews.refresh();},600000);
+function setFoxNewsLoading(){const el=document.getElementById('news-updated');if(el)el.textContent='Checking for new headlines…';}
+setInterval(()=>{if(window.FoxNews)window.FoxNews.refresh();},60000);
 function renderFoxNews(items){
  const el=document.getElementById('fox-news-list');if(!el)return;
- if(!items||!items.length){el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return;}
+ if(!items||!items.length){if(!el.children.length)el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return;}
  el.innerHTML='';
+ const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Updated '+new Date().toLocaleTimeString();
  items.slice(0,12).forEach(item=>{
   const card=document.createElement('a');card.className='news-card';card.href='#';card.addEventListener('click',event=>{event.preventDefault();if(window.FoxNews)window.FoxNews.openArticle(item.url||'',item.title||'',item.source||'World News',item.published||'',item.image||'');});
   const imageWrap=document.createElement('div');imageWrap.className='news-image-wrap';
@@ -494,18 +495,24 @@ function renderFoxNews(items){
         view.evaluateJavascript(script, null)
     }
 
+    @Volatile private var newsFetchInProgress = false
+
     private fun fetchGlobalNews(target: WebView?) {
-        if (target == null) return
-        target.evaluateJavascript("window.setFoxNewsLoading && window.setFoxNewsLoading()", null)
+        if (target == null || newsFetchInProgress) return
+        newsFetchInProgress = true
         newsExecutor.execute {
             val feeds = listOf(
-                "BBC World" to "https://feeds.bbci.co.uk/news/world/rss.xml",
                 "Al Jazeera" to "https://www.aljazeera.com/xml/rss/all.xml",
+                "BBC World" to "https://feeds.bbci.co.uk/news/world/rss.xml",
                 "The Guardian" to "https://www.theguardian.com/world/rss",
-                "NPR World" to "https://feeds.npr.org/1004/rss.xml"
+                "NPR World" to "https://feeds.npr.org/1004/rss.xml",
+                "Deutsche Welle" to "https://rss.dw.com/rdf/rss-en-all",
+                "France 24" to "https://www.france24.com/en/rss"
             )
             val articles = JSONArray()
+            val sourceFeeds = mutableListOf<JSONArray>()
             for ((source, feedUrl) in feeds) {
+                val sourceArticles = JSONArray()
                 try {
                     val connection = URL(feedUrl).openConnection() as HttpURLConnection
                     connection.connectTimeout = 8000
@@ -525,7 +532,7 @@ function renderFoxNews(items){
                             var published = ""
                             var description = ""
                             var imageUrl = ""
-                            while (event != XmlPullParser.END_DOCUMENT && articles.length() < 48) {
+                            while (event != XmlPullParser.END_DOCUMENT && sourceArticles.length() < 8) {
                                 when (event) {
                                     XmlPullParser.START_TAG -> {
                                         val tag = parser.name.substringAfter(':').lowercase()
@@ -571,7 +578,7 @@ function renderFoxNews(items){
                                                     imageUrl = match?.groupValues?.getOrNull(1).orEmpty()
                                                 }
                                                 if (title.isNotBlank() && link.startsWith("https://")) {
-                                                    articles.put(JSONObject().apply {
+                                                    sourceArticles.put(JSONObject().apply {
                                                         put("title", title.trim())
                                                         put("url", link.trim())
                                                         put("source", source)
@@ -593,12 +600,20 @@ function renderFoxNews(items){
                 } catch (_: Exception) {
                     // A failed feed does not prevent headlines from other publishers.
                 }
+                sourceFeeds.add(sourceArticles)
+            }
+            // Round-robin sources so a prolific publisher cannot crowd out the others.
+            for (itemIndex in 0 until 8) {
+                for (sourceItems in sourceFeeds) {
+                    if (itemIndex < sourceItems.length()) articles.put(sourceItems.getJSONObject(itemIndex))
+                }
             }
             val payload = articles.toString()
             runOnUiThread {
                 if (!isFinishing) {
                     target.evaluateJavascript("window.renderFoxNews && window.renderFoxNews($payload)", null)
                 }
+                newsFetchInProgress = false
             }
         }
     }
