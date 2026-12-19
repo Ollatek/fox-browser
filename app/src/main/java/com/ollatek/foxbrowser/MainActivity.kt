@@ -49,7 +49,8 @@ class MainActivity : ComponentActivity() {
         val id: Int,
         val webView: WebView,
         var title: String = "New tab",
-        var desktopMode: Boolean = false
+        var desktopMode: Boolean = false,
+        var lastActiveAt: Long = System.currentTimeMillis()
     )
 
     private val tabs = mutableListOf<BrowserTab>()
@@ -259,8 +260,79 @@ class MainActivity : ComponentActivity() {
             val selected = savedInstanceState.getInt(STATE_ACTIVE_TAB, tabs.first().id)
             switchToTab(if (tabs.any { it.id == selected }) selected else tabs.first().id)
         } else {
-            createTab(homeUrl)
+            val restored = restorePersistedOpenTabs()
+            if (restored.isEmpty()) createTab(homeUrl)
+            else {
+                restored.forEach { record -> createTab(record.optString("url", homeUrl), load = true) }
+                switchToTab(tabs.first().id)
+            }
         }
+    }
+
+    private fun restorePersistedOpenTabs(): List<JSONObject> {
+        val now = System.currentTimeMillis()
+        val cutoff = now - INACTIVE_TAB_AGE_MS
+        val saved = try { JSONArray(browserPrefs.getString(KEY_OPEN_TABS, "[]")) } catch (_: Exception) { JSONArray() }
+        val inactive = readEntries(KEY_INACTIVE_TABS)
+        val active = mutableListOf<JSONObject>()
+        for (i in 0 until saved.length()) {
+            val item = saved.optJSONObject(i) ?: continue
+            val url = item.optString("url", homeUrl)
+            val lastUsed = item.optLong("lastActiveAt", now)
+            if (url != homeUrl && lastUsed < cutoff) inactive.put(item) else active.add(item)
+        }
+        browserPrefs.edit().putString(KEY_OPEN_TABS, "[]")
+            .putString(KEY_INACTIVE_TABS, inactive.toString()).apply()
+        return active
+    }
+
+    private fun persistOpenTabs() {
+        if (tabs.isEmpty()) return
+        val saved = JSONArray()
+        tabs.forEach { tab ->
+            val url = tab.webView.url?.takeIf { it.isNotBlank() } ?: homeUrl
+            saved.put(JSONObject().put("url", url)
+                .put("title", tab.webView.title ?: tab.title)
+                .put("lastActiveAt", tab.lastActiveAt))
+        }
+        browserPrefs.edit().putString(KEY_OPEN_TABS, saved.toString()).apply()
+    }
+
+    private fun archiveExpiredTabs() {
+        val cutoff = System.currentTimeMillis() - INACTIVE_TAB_AGE_MS
+        val inactive = readEntries(KEY_INACTIVE_TABS)
+        val expired = tabs.filter { it.id != activeTabId && it.lastActiveAt < cutoff && it.webView.url != homeUrl }
+        if (expired.isEmpty()) return
+        expired.forEach { tab ->
+            inactive.put(JSONObject().put("url", tab.webView.url ?: homeUrl)
+                .put("title", tab.webView.title ?: tab.title).put("lastActiveAt", tab.lastActiveAt))
+            pageContainer.removeView(tab.webView)
+            tab.webView.stopLoading()
+            tab.webView.destroy()
+            tabs.remove(tab)
+        }
+        browserPrefs.edit().putString(KEY_INACTIVE_TABS, inactive.toString()).apply()
+        persistOpenTabs()
+        if (tabs.isEmpty()) createTab()
+        else if (tabs.none { it.id == activeTabId }) switchToTab(tabs.first().id)
+        refreshTabStrip()
+        updateTabOverviewLabel()
+    }
+
+    private fun restoreInactiveTab(item: JSONObject) {
+        val inactive = readEntries(KEY_INACTIVE_TABS)
+        val url = item.optString("url", homeUrl)
+        val remaining = JSONArray()
+        for (i in 0 until inactive.length()) {
+            val candidate = inactive.optJSONObject(i) ?: continue
+            val same = candidate.optString("url") == url &&
+                candidate.optLong("lastActiveAt") == item.optLong("lastActiveAt")
+            if (!same) remaining.put(candidate)
+        }
+        browserPrefs.edit().putString(KEY_INACTIVE_TABS, remaining.toString()).apply()
+        createTab(url)
+        persistOpenTabs()
+        dialogRefreshTabCards()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -358,6 +430,7 @@ class MainActivity : ComponentActivity() {
 
         val tab = BrowserTab(nextTabId++, webView)
         tabs.add(tab)
+        persistOpenTabs()
         switchToTab(tab.id)
         refreshTabStrip()
         if (load) {
@@ -724,6 +797,9 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
         val direction = if (nextIndex >= previousIndex) 1f else -1f
         val oldView = activeTab?.webView
         activeTabId = tabId
+        tab.lastActiveAt = System.currentTimeMillis()
+        archiveExpiredTabs()
+        persistOpenTabs()
         (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
         pageContainer.animate().cancel()
         pageContainer.alpha = 0.82f
@@ -754,6 +830,7 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
         closing.webView.stopLoading()
         closing.webView.destroy()
         tabs.removeAt(index)
+        persistOpenTabs()
 
         if (tabs.isEmpty()) {
             createTab()
@@ -1173,6 +1250,7 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
     }
 
     private fun showTabSwitcher() {
+        archiveExpiredTabs()
         if (tabs.isEmpty()) {
             createTab()
             return
@@ -1181,9 +1259,13 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
             setBackgroundColor(Color.rgb(239, 243, 248))
             isFillViewport = true
         }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(16))
+        }
         val grid = android.widget.GridLayout(this).apply {
             columnCount = 2
-            setPadding(dp(10), dp(10), dp(10), dp(20))
+            setPadding(dp(2), dp(2), dp(2), dp(10))
             useDefaultMargins = false
         }
         tabs.toList().forEachIndexed { index, tab ->
@@ -1265,7 +1347,47 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
             }
             grid.addView(card, params)
         }
-        scroll.addView(grid)
+        content.addView(grid)
+        val inactive = readEntries(KEY_INACTIVE_TABS)
+        if (inactive.length() > 0) {
+            content.addView(TextView(this).apply {
+                text = "INACTIVE TABS  ·  " + inactive.length()
+                textSize = 11f
+                letterSpacing = 1.1f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(0xFF66778C.toInt())
+                setPadding(dp(8), dp(15), dp(8), dp(8))
+            })
+            for (i in 0 until inactive.length()) {
+                val item = inactive.optJSONObject(i) ?: continue
+                val entry = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(10), dp(8), dp(10))
+                    background = featureSurface(Color.WHITE, 13, 0xFFE2E8F0.toInt())
+                }
+                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                labels.addView(TextView(this).apply {
+                    text = item.optString("title", "Inactive tab")
+                    textSize = 12f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setTextColor(0xFF1B2A3E.toInt())
+                    maxLines = 1
+                })
+                labels.addView(TextView(this).apply {
+                    text = item.optString("url")
+                    textSize = 10f
+                    setTextColor(0xFF8290A2.toInt())
+                    maxLines = 1
+                })
+                entry.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                entry.addView(makeButton("Restore") { restoreInactiveTab(item) })
+                content.addView(entry, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(dp(4), dp(3), dp(4), dp(5))
+                })
+            }
+        }
+        scroll.addView(content)
         val dialog = AlertDialog.Builder(this)
             .setTitle("Your tabs  ·  ${tabs.size}")
             .setView(scroll)
@@ -1796,7 +1918,13 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+    override fun onPause() {
+        persistOpenTabs()
+        super.onPause()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
+        persistOpenTabs()
         outState.putStringArrayList(
             STATE_TAB_URLS,
             ArrayList(tabs.map { if (it.webView.url == homeUrl || it.webView.url.isNullOrBlank()) homeUrl else it.webView.url!! })
@@ -1820,5 +1948,8 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
         private const val KEY_BOOKMARKS = "bookmarks"
         private const val KEY_HISTORY = "history"
         private const val KEY_READING_LIST = "reading_list"
+        private const val KEY_OPEN_TABS = "open_tabs_session"
+        private const val KEY_INACTIVE_TABS = "inactive_tabs"
+        private const val INACTIVE_TAB_AGE_MS = 21L * 24L * 60L * 60L * 1000L
     }
 }
