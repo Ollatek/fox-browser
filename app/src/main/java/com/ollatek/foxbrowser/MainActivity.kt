@@ -2,6 +2,10 @@ package com.ollatek.foxbrowser
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.app.AlertDialog
+import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -38,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var tabStrip: LinearLayout
     private lateinit var pageContainer: LinearLayout
     private val homeUrl = "https://www.google.com"
+    private val browserPrefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
 
     private val activeTab: BrowserTab?
         get() = tabs.firstOrNull { it.id == activeTabId }
@@ -142,7 +147,11 @@ class MainActivity : ComponentActivity() {
         root.addView(pageContainer, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        root.addView(toolbar)
+        val toolbarScroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(toolbar)
+        }
+        root.addView(toolbarScroller)
         setContentView(root)
 
         addressBar.setOnEditorActionListener { _, actionId, _ ->
@@ -206,6 +215,7 @@ class MainActivity : ComponentActivity() {
                     if (activeTab?.webView === view) {
                         url?.let { addressBar.setText(it) }
                         pageTitle.text = view?.title ?: "Page loaded"
+                        recordHistory(view?.title.orEmpty(), url.orEmpty())
                     }
                 }
             }
@@ -316,6 +326,63 @@ class MainActivity : ComponentActivity() {
         addressBar.clearFocus()
     }
 
+
+    private fun addBookmark() {
+        val webView = activeTab?.webView ?: return
+        val url = webView.url ?: return
+        val title = webView.title?.takeIf { it.isNotBlank() } ?: url
+        val items = readEntries(KEY_BOOKMARKS)
+        if (items.any { it.optString("url") == url }) {
+            Toast.makeText(this, "Already bookmarked", Toast.LENGTH_SHORT).show()
+            return
+        }
+        items.put(JSONObject().put("title", title).put("url", url))
+        browserPrefs.edit().putString(KEY_BOOKMARKS, items.toString()).apply()
+        Toast.makeText(this, "Bookmark saved", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun recordHistory(title: String, url: String) {
+        if (url.isBlank() || url == "about:blank") return
+        val items = readEntries(KEY_HISTORY)
+        if (items.length() > 0 && items.optJSONObject(0)?.optString("url") == url) return
+        items.put(JSONObject().put("title", title.ifBlank { url }).put("url", url))
+        val limited = JSONArray()
+        for (i in 0 until minOf(items.length(), 100)) limited.put(items.getJSONObject(i))
+        browserPrefs.edit().putString(KEY_HISTORY, limited.toString()).apply()
+    }
+
+    private fun readEntries(key: String): JSONArray {
+        return try { JSONArray(browserPrefs.getString(key, "[]")) }
+        catch (_: Exception) { JSONArray() }
+    }
+
+    private fun showSavedPages(history: Boolean) {
+        val key = if (history) KEY_HISTORY else KEY_BOOKMARKS
+        val entries = readEntries(key)
+        val heading = if (history) "Browsing history" else "Bookmarks"
+        if (entries.length() == 0) {
+            AlertDialog.Builder(this).setTitle(heading)
+                .setMessage(if (history) "No browsing history yet." else "No bookmarks saved yet.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val labels = Array(entries.length()) { i ->
+            val item = entries.getJSONObject(i)
+            item.optString("title", item.optString("url"))
+        }
+        AlertDialog.Builder(this).setTitle(heading)
+            .setItems(labels) { _, which ->
+                val url = entries.getJSONObject(which).optString("url")
+                if (url.isNotBlank()) activeTab?.webView?.loadUrl(url)
+            }
+            .setNeutralButton(if (history) "Clear history" else "Clear bookmarks") { _, _ ->
+                browserPrefs.edit().remove(key).apply()
+                Toast.makeText(this, "$heading cleared", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun shareCurrentPage() {
         val url = activeTab?.webView?.url ?: return
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -359,5 +426,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val STATE_TAB_URLS = "fox_tab_urls"
         private const val STATE_ACTIVE_TAB = "fox_active_tab"
+        private const val KEY_BOOKMARKS = "bookmarks"
+        private const val KEY_HISTORY = "history"
     }
 }
