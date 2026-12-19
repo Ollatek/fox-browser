@@ -26,6 +26,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebSettings
+import android.webkit.JavascriptInterface
+import android.util.Xml
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.widget.Button
@@ -36,6 +38,10 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import org.xmlpull.v1.XmlPullParser
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
     private data class BrowserTab(
@@ -58,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var pageContainer: LinearLayout
     private val homeUrl = "https://fox.browser/home"
     private val browserPrefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
+    private val newsExecutor = Executors.newSingleThreadExecutor()
 
     private val activeTab: BrowserTab?
         get() = tabs.firstOrNull { it.id == activeTabId }
@@ -255,6 +262,7 @@ class MainActivity : ComponentActivity() {
     private fun createTab(initialUrl: String = homeUrl, load: Boolean = true) {
         val webView = WebView(this).apply {
             settings.javaScriptEnabled = true
+            addJavascriptInterface(NewsBridge(this), "FoxNews")
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
             settings.javaScriptCanOpenWindowsAutomatically = false
@@ -304,6 +312,7 @@ class MainActivity : ComponentActivity() {
                         if (url == homeUrl) {
                             addressBar.setText("")
                             pageTitle.text = "Fox Home"
+                            fetchGlobalNews(view)
                         } else {
                             url?.let { addressBar.setText(it) }
                             pageTitle.text = view?.title ?: "Page loaded"
@@ -391,6 +400,7 @@ h2{font-size:17px;margin:0;font-weight:700;color:#1c2b40}.muted{font-size:12px;c
 .tip{margin-top:22px;padding:17px;border-radius:16px;background:#e8eff7;color:#29415c}.tip b{font-size:13px}
 .tip p{font-size:12px;line-height:1.5;margin:6px 0 0;color:#61758c}
 footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:active,button:active{opacity:.75}
+.news-head{display:flex;align-items:center;justify-content:space-between;margin:26px 2px 13px}.news-head h2{display:flex;align-items:center;gap:8px}.live-dot{width:8px;height:8px;border-radius:50%;background:#e65342;display:inline-block;box-shadow:0 0 0 4px #e653421c}.refresh-news{border:0;background:#fff0e9;color:#c94c2d;border-radius:10px;padding:8px 11px;font-weight:700;font-size:11px}.news-list{display:grid;gap:10px}.news-card{display:block;padding:14px;background:#fff;border:1px solid #e8edf3;border-radius:15px;text-decoration:none;color:#203148;box-shadow:0 3px 10px #1d35540b}.news-meta{display:flex;gap:7px;align-items:center;color:#e65b35;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:7px}.news-card b{font-size:13px;line-height:1.45;display:block}.news-time{font-size:10px;color:#8793a2;margin-top:8px;display:block}.news-state{padding:17px;text-align:center;background:#fff;border:1px solid #e8edf3;border-radius:14px;color:#8290a2;font-size:12px;line-height:1.5}
 </style></head><body>
 <section class="hero"><div class="brand">FOX BROWSER</div><h1>Browse beyond<br>the ordinary.</h1>
 <p class="sub">A simpler, faster place to explore the web.</p>
@@ -406,15 +416,130 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
 <a class="site" href="https://www.instagram.com"><div class="ico instagram"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="ig" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#FFB02E"/><stop offset=".5" stop-color="#F02D75"/><stop offset="1" stop-color="#7655D9"/></linearGradient></defs><rect x="5" y="5" width="38" height="38" rx="11" fill="url(#ig)"/><rect x="13" y="13" width="22" height="22" rx="7" fill="none" stroke="#fff" stroke-width="3"/><circle cx="24" cy="24" r="5.5" fill="none" stroke="#fff" stroke-width="3"/><circle cx="32" cy="16" r="2" fill="#fff"/></svg></div><span>Instagram</span></a>
 <a class="site" href="https://www.wikipedia.org"><div class="ico wikipedia"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#fff" stroke="#30363d" stroke-width="2"/><path fill="#30363d" d="M8 17h9v2h-2l4 12 4-12h-2v-2h9v2h-2l4 12 4-12h-2v-2h6v2h-2l-7 17h-2l-5-13-5 13h-2l-7-17h-2z"/></svg></div><span>Wikipedia</span></a>
 <a class="site" href="https://chatgpt.com"><div class="ico chatgpt"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="#0D8B79" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" d="M24 7a9 9 0 0 1 8.8 7.2 9 9 0 0 1 7.1 12.5 9 9 0 0 1-5.1 11.8A9 9 0 0 1 22 42a9 9 0 0 1-10.4-7.1 9 9 0 0 1-3.1-13.8A9 9 0 0 1 17 9.4 9 9 0 0 1 24 7z"/><path fill="none" stroke="#0D8B79" stroke-width="3" stroke-linecap="round" d="M24 15v18m-8-13 16 9M16 29l16-9"/></svg></div><span>ChatGPT</span></a>
-</div><div class="section"><h2>Your browser tools</h2><span class="muted">Manage your browsing</span></div>
+</div><div class="news-head"><h2><span class="live-dot"></span>World News</h2><button class="refresh-news" onclick="window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div>
+<div id="fox-news-list" class="news-list"><div class="news-state">Loading the latest headlines from around the world…</div></div>
+<div class="section" style="margin-top:27px"><h2>Your browser tools</h2><span class="muted">Manage your browsing</span></div>
 <div class="tools">
 <a class="tool" href="fox://bookmarks"><div class="ico">★</div><div><b>Bookmarks</b><small>Saved websites</small></div></a>
 <a class="tool" href="fox://history"><div class="ico">◷</div><div><b>History</b><small>Recently visited</small></div></a>
 <a class="tool" href="fox://downloads"><div class="ico">↓</div><div><b>Downloads</b><small>Your downloaded files</small></div></a>
 <a class="tool" href="fox://home"><div class="ico">⌂</div><div><b>New tab</b><small>Start a fresh page</small></div></a>
 </div><div class="tip"><b>Make the web yours</b><p>Save useful pages with ★ Save. Find them anytime in Bookmarks, or revisit pages from your History.</p></div></main>
-<footer>FOX BROWSER · Made for everyday browsing</footer></body></html>
+<footer>FOX BROWSER · Made for everyday browsing</footer>
+<script>
+function setFoxNewsLoading(){const el=document.getElementById('fox-news-list');if(el)el.innerHTML='<div class="news-state">Refreshing global headlines…</div>';}
+function renderFoxNews(items){
+ const el=document.getElementById('fox-news-list');if(!el)return;
+ if(!items||!items.length){el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return;}
+ el.innerHTML=items.slice(0,12).map(item=>{
+  const card=document.createElement('a');card.className='news-card';card.href=item.url;card.target='_self';
+  const meta=document.createElement('div');meta.className='news-meta';meta.textContent=item.source||'World News';
+  const title=document.createElement('b');title.textContent=item.title||'News update';
+  const time=document.createElement('span');time.className='news-time';time.textContent=item.published||'Latest update';
+  card.append(meta,title,time);return card.outerHTML;
+ }).join('');
+}
+</script></body></html>
     """.trimIndent()
+
+
+    private inner class NewsBridge(private val target: WebView) {
+        @JavascriptInterface
+        fun refresh() {
+            runOnUiThread { fetchGlobalNews(target) }
+        }
+    }
+
+    private fun fetchGlobalNews(target: WebView?) {
+        if (target == null) return
+        target.evaluateJavascript("window.setFoxNewsLoading && window.setFoxNewsLoading()", null)
+        newsExecutor.execute {
+            val feeds = listOf(
+                "BBC World" to "https://feeds.bbci.co.uk/news/world/rss.xml",
+                "Al Jazeera" to "https://www.aljazeera.com/xml/rss/all.xml",
+                "The Guardian" to "https://www.theguardian.com/world/rss",
+                "NPR World" to "https://feeds.npr.org/1004/rss.xml"
+            )
+            val articles = JSONArray()
+            for ((source, feedUrl) in feeds) {
+                try {
+                    val connection = URL(feedUrl).openConnection() as HttpURLConnection
+                    connection.connectTimeout = 8000
+                    connection.readTimeout = 10000
+                    connection.requestMethod = "GET"
+                    connection.setRequestProperty("User-Agent", "FoxBrowser/1.0 (Android)")
+                    connection.setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
+                    try {
+                        connection.inputStream.use { stream ->
+                            val parser = Xml.newPullParser()
+                            parser.setInput(stream, null)
+                            var event = parser.eventType
+                            var inItem = false
+                            var field = ""
+                            var title = ""
+                            var link = ""
+                            var published = ""
+                            while (event != XmlPullParser.END_DOCUMENT && articles.length() < 24) {
+                                when (event) {
+                                    XmlPullParser.START_TAG -> {
+                                        when (parser.name.lowercase()) {
+                                            "item", "entry" -> {
+                                                inItem = true
+                                                title = ""
+                                                link = ""
+                                                published = ""
+                                            }
+                                            "title", "link", "pubdate", "published", "updated" -> if (inItem) {
+                                                field = parser.name.lowercase()
+                                                if (field == "link") {
+                                                    val href = parser.getAttributeValue(null, "href")
+                                                    if (!href.isNullOrBlank()) link = href
+                                                }
+                                            }
+                                        }
+                                    }
+                                    XmlPullParser.TEXT -> if (inItem) {
+                                        when (field) {
+                                            "title" -> title += parser.text
+                                            "link" -> link += parser.text
+                                            "pubdate", "published", "updated" -> published += parser.text
+                                        }
+                                    }
+                                    XmlPullParser.END_TAG -> {
+                                        when (parser.name.lowercase()) {
+                                            "title", "link", "pubdate", "published", "updated" -> field = ""
+                                            "item", "entry" -> {
+                                                if (title.isNotBlank() && link.startsWith("https://")) {
+                                                    articles.put(JSONObject().apply {
+                                                        put("title", title.trim())
+                                                        put("url", link.trim())
+                                                        put("source", source)
+                                                        put("published", published.trim())
+                                                    })
+                                                }
+                                                inItem = false
+                                            }
+                                        }
+                                    }
+                                }
+                                event = parser.next()
+                            }
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                } catch (_: Exception) {
+                    // A failed feed does not prevent headlines from other publishers.
+                }
+            }
+            val payload = articles.toString()
+            runOnUiThread {
+                if (!isFinishing && !target.isDestroyed) {
+                    target.evaluateJavascript("window.renderFoxNews && window.renderFoxNews($payload)", null)
+                }
+            }
+        }
+    }
 
     private fun switchToTab(tabId: Int) {
         val tab = tabs.firstOrNull { it.id == tabId } ?: return
