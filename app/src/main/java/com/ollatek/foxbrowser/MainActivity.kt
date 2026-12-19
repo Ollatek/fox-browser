@@ -684,7 +684,7 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
             "Reload page", "Save bookmark", "Bookmarks", "Browsing history",
             "Downloads", "Share page", "Settings", "Find in page",
             "Desktop site", "Copy page link", "Restore closed tab",
-            "Clear browsing data"
+            "Clear browsing data", "Add to reading list", "Reading list"
         )
         AlertDialog.Builder(this)
             .setTitle("Fox Browser")
@@ -702,9 +702,54 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
                     9 -> copyCurrentPageLink()
                     10 -> restoreClosedTab()
                     11 -> confirmClearBrowsingData()
+                    12 -> addToReadingList()
+                    13 -> showReadingList()
                 }
             }
             .show()
+    }
+
+    private fun addToReadingList() {
+        val webView = activeTab?.webView ?: return
+        val url = webView.url
+        if (url.isNullOrBlank() || url == homeUrl || url.startsWith("data:")) {
+            Toast.makeText(this, "Open a webpage first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val list = readEntries(KEY_READING_LIST)
+        for (i in 0 until list.length()) {
+            if (list.optJSONObject(i)?.optString("url") == url) {
+                Toast.makeText(this, "Already in your reading list", Toast.LENGTH_SHORT).show()
+                return
+            }
+        }
+        list.put(JSONObject().put("title", webView.title ?: url).put("url", url).put("savedAt", System.currentTimeMillis()))
+        browserPrefs.edit().putString(KEY_READING_LIST, list.toString()).apply()
+        Toast.makeText(this, "Added to reading list", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showReadingList() {
+        val list = readEntries(KEY_READING_LIST)
+        if (list.length() == 0) {
+            AlertDialog.Builder(this).setTitle("Reading list")
+                .setMessage("Pages you save to read later will appear here.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val labels = Array(list.length()) { i ->
+            val item = list.getJSONObject(i)
+            item.optString("title", item.optString("url"))
+        }
+        AlertDialog.Builder(this).setTitle("Reading list")
+            .setItems(labels) { _, which ->
+                val url = list.optJSONObject(which)?.optString("url").orEmpty()
+                if (url.isNotBlank()) activeTab?.webView?.loadUrl(url)
+            }
+            .setNeutralButton("Clear list") { _, _ ->
+                browserPrefs.edit().remove(KEY_READING_LIST).apply()
+                Toast.makeText(this, "Reading list cleared", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Close", null).show()
     }
 
     private fun showFindInPage() {
@@ -815,5 +860,6 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
         private const val STATE_ACTIVE_TAB = "fox_active_tab"
         private const val KEY_BOOKMARKS = "bookmarks"
         private const val KEY_HISTORY = "history"
+        private const val KEY_READING_LIST = "reading_list"
     }
 }
