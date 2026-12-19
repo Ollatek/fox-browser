@@ -3,7 +3,7 @@
     <background android:drawable="@color/fox_browser_icon_background" />
     <foreground>
         <inset
-            android:drawable="@drawable/fox_browser_exact"
+            android:drawable="@drawable/fox_browser_launcher_foreground"
             android:inset="0%" />
     </foreground>
 </adaptive-icon>
