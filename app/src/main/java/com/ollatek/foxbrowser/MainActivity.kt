@@ -400,7 +400,7 @@ h2{font-size:17px;margin:0;font-weight:700;color:#1c2b40}.muted{font-size:12px;c
 .tip{margin-top:22px;padding:17px;border-radius:16px;background:#e8eff7;color:#29415c}.tip b{font-size:13px}
 .tip p{font-size:12px;line-height:1.5;margin:6px 0 0;color:#61758c}
 footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:active,button:active{opacity:.75}
-.news-head{display:flex;align-items:center;justify-content:space-between;margin:26px 2px 13px}.news-head h2{display:flex;align-items:center;gap:8px}.live-dot{width:8px;height:8px;border-radius:50%;background:#e65342;display:inline-block;box-shadow:0 0 0 4px #e653421c}.refresh-news{border:0;background:#fff0e9;color:#c94c2d;border-radius:10px;padding:8px 11px;font-weight:700;font-size:11px}.news-list{display:grid;gap:10px}.news-card{display:block;padding:14px;background:#fff;border:1px solid #e8edf3;border-radius:15px;text-decoration:none;color:#203148;box-shadow:0 3px 10px #1d35540b}.news-meta{display:flex;gap:7px;align-items:center;color:#e65b35;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:7px}.news-card b{font-size:13px;line-height:1.45;display:block}.news-time{font-size:10px;color:#8793a2;margin-top:8px;display:block}.news-state{padding:17px;text-align:center;background:#fff;border:1px solid #e8edf3;border-radius:14px;color:#8290a2;font-size:12px;line-height:1.5}
+.news-head{display:flex;align-items:center;justify-content:space-between;margin:26px 2px 13px}.news-head h2{display:flex;align-items:center;gap:8px}.live-dot{width:8px;height:8px;border-radius:50%;background:#e65342;display:inline-block;box-shadow:0 0 0 4px #e653421c}.refresh-news{border:0;background:#fff0e9;color:#c94c2d;border-radius:10px;padding:8px 11px;font-weight:700;font-size:11px}.news-list{display:grid;gap:14px}.news-card{display:block;overflow:hidden;background:#fff;border:1px solid #e5ebf2;border-radius:18px;text-decoration:none;color:#203148;box-shadow:0 5px 18px #1d355410;transition:transform .16s ease}.news-card:active{transform:scale(.985)}.news-image-wrap{height:174px;position:relative;background:linear-gradient(135deg,#172b45,#42617f);overflow:hidden}.news-image{width:100%;height:100%;display:block;object-fit:cover}.news-image-fallback{height:100%;display:flex;align-items:center;justify-content:center;color:#dce8f5;font-size:38px;background:radial-gradient(circle at 75% 25%,#e5683d55,transparent 38%),linear-gradient(135deg,#14253c,#355777)}.news-image-label{position:absolute;left:12px;bottom:11px;background:#101a2bd9;color:#fff;padding:6px 9px;border-radius:7px;font-size:9px;font-weight:700;letter-spacing:1px}.news-content{padding:13px 14px 15px}.news-meta{display:flex;gap:7px;align-items:center;color:#e65b35;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}.news-card b{font-size:14px;line-height:1.45;display:block}.news-time{font-size:10px;color:#8793a2;margin-top:9px;display:block}.news-state{padding:17px;text-align:center;background:#fff;border:1px solid #e8edf3;border-radius:14px;color:#8290a2;font-size:12px;line-height:1.5}
 </style></head><body>
 <section class="hero"><div class="brand">FOX BROWSER</div><h1>Browse beyond<br>the ordinary.</h1>
 <p class="sub">A simpler, faster place to explore the web.</p>
@@ -432,13 +432,22 @@ setInterval(()=>{if(window.FoxNews)window.FoxNews.refresh();},600000);
 function renderFoxNews(items){
  const el=document.getElementById('fox-news-list');if(!el)return;
  if(!items||!items.length){el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return;}
- el.innerHTML=items.slice(0,12).map(item=>{
+ el.innerHTML='';
+ items.slice(0,12).forEach(item=>{
   const card=document.createElement('a');card.className='news-card';card.href=item.url;card.target='_self';
+  const imageWrap=document.createElement('div');imageWrap.className='news-image-wrap';
+  if(item.image){
+   const img=document.createElement('img');img.className='news-image';img.src=item.image;img.alt=item.title||'News photograph';img.loading='lazy';img.referrerPolicy='no-referrer';
+   img.onerror=()=>{imageWrap.innerHTML='<div class="news-image-fallback">🌍</div>';};
+   imageWrap.appendChild(img);
+  }else{imageWrap.innerHTML='<div class="news-image-fallback">🌍</div>';}
+  const imageLabel=document.createElement('span');imageLabel.className='news-image-label';imageLabel.textContent='WORLD NEWS';imageWrap.appendChild(imageLabel);
+  const content=document.createElement('div');content.className='news-content';
   const meta=document.createElement('div');meta.className='news-meta';meta.textContent=item.source||'World News';
   const title=document.createElement('b');title.textContent=item.title||'News update';
   const time=document.createElement('span');time.className='news-time';time.textContent=item.published||'Latest update';
-  card.append(meta,title,time);return card.outerHTML;
- }).join('');
+  content.append(meta,title,time);card.append(imageWrap,content);el.appendChild(card);
+ });
 }
 </script></body></html>
     """.trimIndent()
@@ -480,42 +489,60 @@ function renderFoxNews(items){
                             var title = ""
                             var link = ""
                             var published = ""
-                            while (event != XmlPullParser.END_DOCUMENT && articles.length() < 24) {
+                            var description = ""
+                            var imageUrl = ""
+                            while (event != XmlPullParser.END_DOCUMENT && articles.length() < 48) {
                                 when (event) {
                                     XmlPullParser.START_TAG -> {
-                                        when (parser.name.lowercase()) {
+                                        val tag = parser.name.substringAfter(':').lowercase()
+                                        when (tag) {
                                             "item", "entry" -> {
                                                 inItem = true
                                                 title = ""
                                                 link = ""
                                                 published = ""
+                                                description = ""
+                                                imageUrl = ""
                                             }
-                                            "title", "link", "pubdate", "published", "updated" -> if (inItem) {
-                                                field = parser.name.lowercase()
-                                                if (field == "link") {
+                                            "thumbnail", "content", "enclosure" -> if (inItem && imageUrl.isBlank()) {
+                                                val candidate = parser.getAttributeValue(null, "url")
+                                                    ?: parser.getAttributeValue(null, "href")
+                                                if (!candidate.isNullOrBlank() && (candidate.startsWith("https://") || candidate.startsWith("http://"))) {
+                                                    imageUrl = candidate
+                                                }
+                                            }
+                                            "title", "link", "pubdate", "published", "updated", "description", "summary", "encoded" -> if (inItem) {
+                                                field = tag
+                                                if (tag == "link") {
                                                     val href = parser.getAttributeValue(null, "href")
                                                     if (!href.isNullOrBlank()) link = href
                                                 }
                                             }
                                         }
                                     }
-                                    XmlPullParser.TEXT -> if (inItem) {
+                                    XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (inItem) {
                                         when (field) {
                                             "title" -> title += parser.text
                                             "link" -> link += parser.text
                                             "pubdate", "published", "updated" -> published += parser.text
+                                            "description", "summary", "encoded" -> description += parser.text
                                         }
                                     }
                                     XmlPullParser.END_TAG -> {
-                                        when (parser.name.lowercase()) {
-                                            "title", "link", "pubdate", "published", "updated" -> field = ""
+                                        when (parser.name.substringAfter(':').lowercase()) {
+                                            "title", "link", "pubdate", "published", "updated", "description", "summary", "encoded" -> field = ""
                                             "item", "entry" -> {
+                                                if (imageUrl.isBlank()) {
+                                                    val match = Regex("(?i)<img[^>]+src=['\"]([^'\"]+)['\"]").find(description)
+                                                    imageUrl = match?.groupValues?.getOrNull(1).orEmpty()
+                                                }
                                                 if (title.isNotBlank() && link.startsWith("https://")) {
                                                     articles.put(JSONObject().apply {
                                                         put("title", title.trim())
                                                         put("url", link.trim())
                                                         put("source", source)
                                                         put("published", published.trim())
+                                                        put("image", imageUrl.trim())
                                                     })
                                                 }
                                                 inItem = false
