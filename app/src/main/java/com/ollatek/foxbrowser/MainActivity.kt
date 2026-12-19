@@ -1191,11 +1191,15 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
                 addRequestHeader("Accept", "*/*")
             }
 
+            // Keep Android's download notification visible while downloading.
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+
             val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
             val downloadId = manager.enqueue(request)
             if (downloadId == -1L) {
                 Toast.makeText(this, "Android could not start this download", Toast.LENGTH_LONG).show()
             } else {
+                showDownloadStartedNotification(downloadId, fileName)
                 Toast.makeText(this, "Download started: $fileName", Toast.LENGTH_LONG).show()
             }
         } catch (e: Exception) {
@@ -1207,6 +1211,36 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
         }
     }
 
+
+    private fun showDownloadStartedNotification(downloadId: Long, fileName: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7410)
+            return
+        }
+        val channelId = "fox_downloads"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                channelId, "Fox Browser downloads", android.app.NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = "Download activity and completion alerts" }
+            getSystemService(android.app.NotificationManager::class.java).createNotificationChannel(channel)
+        }
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            android.app.Notification.Builder(this, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            android.app.Notification.Builder(this)
+        }.setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle("Download started")
+            .setContentText(fileName)
+            .setStyle(android.app.Notification.BigTextStyle().bigText("$fileName is downloading in Fox Browser."))
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .build()
+        val notificationId = (downloadId % Int.MAX_VALUE).toInt()
+        getSystemService(android.app.NotificationManager::class.java).notify(notificationId, notification)
+    }
 
     private data class DownloadSnapshot(
         val id: Long,
