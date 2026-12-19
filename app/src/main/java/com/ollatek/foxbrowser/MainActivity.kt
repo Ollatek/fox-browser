@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
         switchToTab(tab.id)
         refreshTabStrip()
         if (load) {
-            if (initialUrl == homeUrl) loadHomeInto(webView) else webView.loadUrl(initialUrl)
+            if (initialUrl == homeUrl) loadHomePage() else webView.loadUrl(initialUrl)
         }
     }
 
