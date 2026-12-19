@@ -10,6 +10,12 @@ object BrowserPrefs {
     const val KEY_THEME = "theme"
     const val KEY_HOME_MODE = "home_mode"
     const val KEY_CUSTOM_HOME = "custom_home"
+    const val KEY_COOKIES = "privacy_cookies"
+    const val KEY_THIRD_PARTY_COOKIES = "privacy_third_party_cookies"
+    const val KEY_JAVASCRIPT = "privacy_javascript"
+    const val KEY_IMAGES = "privacy_images"
+    const val KEY_HTTPS_ONLY = "security_https_only"
+    const val KEY_SAFE_BROWSING = "security_safe_browsing"
 
     private fun store(context: Context): SharedPreferences =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -37,6 +43,13 @@ object BrowserPrefs {
     fun setHomepage(context: Context, mode: String, url: String = "") {
         store(context).edit().putString(KEY_HOME_MODE, mode)
             .putString(KEY_CUSTOM_HOME, url).apply()
+    }
+
+    fun privacyEnabled(context: Context, key: String, default: Boolean): Boolean =
+        store(context).getBoolean(key, default)
+
+    fun setPrivacyEnabled(context: Context, key: String, enabled: Boolean) {
+        store(context).edit().putBoolean(key, enabled).apply()
     }
 
     fun searchUrl(context: Context, query: String): String {
