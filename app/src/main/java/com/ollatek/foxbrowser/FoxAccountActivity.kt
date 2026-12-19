@@ -3,6 +3,8 @@ package com.ollatek.foxbrowser
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
@@ -73,7 +75,7 @@ internal class Vault(context:Context) {
     }
     private fun write(o:JSONObject){val c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());p.edit().putString("iv",Base64.encodeToString(c.iv,Base64.NO_WRAP)).putString("blob",Base64.encodeToString(c.doFinal(o.toString().toByteArray()),Base64.NO_WRAP)).apply()}
     fun read():JSONObject?=try{val c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,Base64.decode(p.getString("iv",""),Base64.NO_WRAP)));JSONObject(String(c.doFinal(Base64.decode(p.getString("blob",""),Base64.NO_WRAP))))}catch(_:Exception){null}
-    fun save(o:JSONObject){val x=read()?:JSONObject();val u=o.optJSONObject("user");x.put("access_token",o.optString("access_token")).put("refresh_token",o.optString("refresh_token")).put("expires_at",System.currentTimeMillis()+o.optLong("expires_in",3600)*1000).put("email",u?.optString("email")?:x.optString("email")).put("user_id",u?.optString("id")?:x.optString("user_id")).remove("verifier");write(x)}
+    fun save(o:JSONObject){val x=read()?:JSONObject();val u=o.optJSONObject("user");x.put("access_token",o.optString("access_token")).put("refresh_token",o.optString("refresh_token")).put("expires_at",System.currentTimeMillis()+o.optLong("expires_in",3600)*1000).put("email",u?.optString("email")?:x.optString("email")).put("user_id",u?.optString("id")?:x.optString("user_id")).put("user_metadata",u?.optJSONObject("user_metadata")?:x.optJSONObject("user_metadata")?:JSONObject()).remove("verifier");write(x)}
     fun saveVerifier(v:String){write((read()?:JSONObject()).put("verifier",v))}
     fun verifier()=read()?.optString("verifier")?.takeIf{it.isNotBlank()}
     fun clear(){p.edit().clear().apply()}
@@ -133,9 +135,26 @@ class FoxAccountActivity:ComponentActivity(){
     private fun checkSession(){status.text="Checking account…";pool.execute{val s=FoxAuth.refresh(this);runOnUiThread{if(s!=null)signedIn()else status.text="Sign in or create a Fox account to get started."}}}
     private fun signedIn(){
         val s=Vault(this).read();panel.removeAllViews()
-        panel.addView(TextView(this).apply{text="You're signed in";textSize=23f;setTypeface(null,Typeface.BOLD);setTextColor(0xFF17263B.toInt())})
-        panel.addView(TextView(this).apply{text=s?.optString("email").orEmpty();textSize=14f;setTextColor(orange);setPadding(0,dp(10),0,dp(18))})
-        panel.addView(TextView(this).apply{text="Your Fox account is ready. You can now save and restore tab groups across your signed-in devices.";textSize=13f;setTextColor(0xFF8290A2.toInt())})
+        val meta=s?.optJSONObject("user_metadata") ?: JSONObject()
+        val displayName=meta.optString("full_name",meta.optString("name",meta.optString("display_name","Fox user"))).ifBlank{"Fox user"}
+        val avatarUrl=meta.optString("avatar_url",meta.optString("picture",""))
+        panel.addView(TextView(this).apply{text="Your Fox account";textSize=23f;setTypeface(null,Typeface.BOLD);setTextColor(0xFF17263B.toInt())})
+        val accountRow=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(14),dp(14),dp(14),dp(14));background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(16).toFloat();setStroke(dp(1),0xFFE1E7EF.toInt())}}
+        val avatar=ImageView(this).apply{scaleType=ImageView.ScaleType.CENTER_CROP;background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(orange)};clipToOutline=true}
+        accountRow.addView(avatar,LinearLayout.LayoutParams(dp(58),dp(58)))
+        val details=LinearLayout(this).apply{orientation=1;setPadding(dp(13),0,0,0)}
+        details.addView(TextView(this).apply{text=displayName;textSize=16f;setTypeface(null,Typeface.BOLD);setTextColor(0xFF17263B.toInt())})
+        details.addView(TextView(this).apply{text=s?.optString("email").orEmpty();textSize=13f;setTextColor(0xFF8290A2.toInt());setPadding(0,dp(4),0,0)})
+        accountRow.addView(details,LinearLayout.LayoutParams(0,-2,1f))
+        panel.addView(accountRow,lp(16,18))
+        if(avatarUrl.startsWith("https://")) pool.execute { try {
+            val conn=URL(avatarUrl).openConnection() as HttpURLConnection
+            conn.connectTimeout=10000;conn.readTimeout=10000
+            val bitmap=conn.inputStream.use{BitmapFactory.decodeStream(it)};conn.disconnect()
+            if(bitmap!=null)runOnUiThread{avatar.setImageBitmap(bitmap)}
+        } catch(_:Exception){} }
+        panel.addView(TextView(this).apply{text="";textSize=13f;setTextColor(0xFF8290A2.toInt())})
+        panel.addView(TextView(this).apply{text="You're signed in. Your Fox account is ready to save and restore tab groups across your signed-in devices.";textSize=13f;setTextColor(0xFF8290A2.toInt())})
         panel.addView(Button(this).apply{text="Sign out";setOnClickListener{val t=Vault(this@FoxAccountActivity).read()?.optString("access_token");pool.execute{try{if(!t.isNullOrBlank())FoxAuth.call("logout",token=t)}catch(_:Exception){};Vault(this@FoxAccountActivity).clear();runOnUiThread{render();status.text="Signed out."}}}},lp(22))
     }
     private fun lp(top:Int=0,bottom:Int=0)=LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(top);bottomMargin=dp(bottom)}
