@@ -27,7 +27,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal object FoxAuth {
     const val base = "https://yhqlbdpgdadapdqvcohp.supabase.co"
-    const val key = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_h1YyCq"
+    const val key = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_hYyCq"
     const val redirect = "foxbrowser://login-callback"
     fun call(path:String, body:JSONObject?=null, token:String?=null):JSONObject {
         val c=URL("$base/auth/v1/$path").openConnection() as HttpURLConnection
