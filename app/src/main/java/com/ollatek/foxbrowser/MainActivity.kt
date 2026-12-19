@@ -451,7 +451,7 @@ function renderFoxNews(items){
  window.foxNewsItems=items;
  const visible=window.foxNewsRegion==='All'?items:items.filter(item=>(item.region||'World')===window.foxNewsRegion);
  el.innerHTML='';
- const stamp=document.getElementById('news-updated');if(stamp&&stamp.textContent==='Loading saved headlines…')stamp.textContent='Saved headlines · refreshing in background';
+ const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Updated '+new Date().toLocaleTimeString();
  if(!visible.length){el.innerHTML='<div class="news-state">No '+window.foxNewsRegion+' headlines are available right now. Try Refresh.</div>';return;}
  visible.slice(0,12).forEach(item=>{
   const card=document.createElement('a');card.className='news-card';card.href='#';card.addEventListener('click',event=>{event.preventDefault();if(window.FoxNews)window.FoxNews.openArticle(item.url||'',item.title||'',item.source||'World News',item.published||'',item.image||'');});
