@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val brandMark = ImageView(this).apply {
-            setImageResource(R.drawable.fox_browser_exact)
+            setImageResource(R.drawable.fox_browser_generated)
             scaleType = ImageView.ScaleType.FIT_CENTER
             layoutParams = LinearLayout.LayoutParams(dp(56), dp(56)).apply {
                 rightMargin = dp(10)
