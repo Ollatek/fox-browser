@@ -541,31 +541,79 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
         catch (_: Exception) { JSONArray() }
     }
 
+
     private fun showSavedPages(history: Boolean) {
         val key = if (history) KEY_HISTORY else KEY_BOOKMARKS
-        val entries = readEntries(key)
         val heading = if (history) "Browsing history" else "Bookmarks"
-        if (entries.length() == 0) {
-            AlertDialog.Builder(this).setTitle(heading)
-                .setMessage(if (history) "No browsing history yet." else "No bookmarks saved yet.")
-                .setPositiveButton("OK", null).show()
-            return
+        val subtitle = if (history) "Pages you have recently visited" else "Your saved websites, all in one place"
+        val entries = readEntries(key)
+        val pair = createFeatureDialog(heading, subtitle)
+        val dialog = pair.first
+        val body = pair.second
+        val search = EditText(this).apply {
+            hint = if (history) "Search history" else "Search bookmarks"
+            textSize = 14f
+            singleLine = true
+            setPadding(dp(15), dp(12), dp(15), dp(12))
+            background = featureSurface(Color.WHITE, 14, 0xFFE5EAF0.toInt())
         }
-        val labels = Array(entries.length()) { i ->
-            val item = entries.getJSONObject(i)
-            item.optString("title", item.optString("url"))
+        body.addView(search, featureMargins(dp(48), bottom = 12))
+        val count = TextView(this).apply {
+            text = entries.length().toString() + " SAVED ITEMS"
+            textSize = 10f
+            letterSpacing = 1.1f
+            setTextColor(0xFF8492A4.toInt())
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(dp(3), 0, 0, dp(8))
         }
-        AlertDialog.Builder(this).setTitle(heading)
-            .setItems(labels) { _, which ->
-                val url = entries.getJSONObject(which).optString("url")
-                if (url.isNotBlank()) activeTab?.webView?.loadUrl(url)
+        body.addView(count)
+        val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(listContainer)
+        fun render(query: String = "") {
+            listContainer.removeAllViews()
+            var shown = 0
+            for (i in 0 until entries.length()) {
+                val item = entries.optJSONObject(i) ?: continue
+                val title = item.optString("title", item.optString("url"))
+                val url = item.optString("url")
+                if (!title.contains(query, true) && !url.contains(query, true)) continue
+                shown++
+                listContainer.addView(featureRow(if (history) "◷" else "★", title, url) {
+                    if (url.isNotBlank()) {
+                        activeTab?.webView?.loadUrl(url)
+                        dialog.dismiss()
+                    }
+                }, featureMargins(bottom = 8))
             }
-            .setNeutralButton(if (history) "Clear history" else "Clear bookmarks") { _, _ ->
-                browserPrefs.edit().remove(key).apply()
-                Toast.makeText(this, "$heading cleared", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Close", null)
-            .show()
+            if (shown == 0) listContainer.addView(featureEmptyState(
+                if (entries.length() == 0) "Nothing here yet" else "No matching pages",
+                if (history) "Websites you visit will appear here." else "Save a page with the bookmark tool to find it here."
+            ))
+            count.text = shown.toString() + " ITEMS"
+        }
+        render()
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, 0)
+        }
+        footer.addView(TextView(this).apply {
+            text = "Fox Browser"
+            textSize = 11f
+            setTextColor(0xFF8492A4.toInt())
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        footer.addView(featureActionButton(if (history) "Clear history" else "Clear bookmarks", false) {
+            browserPrefs.edit().remove(key).apply()
+            dialog.dismiss()
+            Toast.makeText(this, heading + " cleared", Toast.LENGTH_SHORT).show()
+        })
+        body.addView(footer)
+        dialog.show()
     }
 
     private fun startFileDownload(
@@ -625,11 +673,12 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
         }
     }
 
+
     private fun showDownloads() {
         val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-        val cursor: Cursor = manager.query(DownloadManager.Query())
-        val ids = mutableListOf<Long>()
-        val labels = mutableListOf<String>()
+        val cursor = manager.query(DownloadManager.Query())
+        data class DownloadRow(val id: Long, val title: String, val status: String, val progress: Int, val detail: String)
+        val rows = mutableListOf<DownloadRow>()
         try {
             val idColumn = cursor.getColumnIndex(DownloadManager.COLUMN_ID)
             val titleColumn = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
@@ -642,41 +691,83 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
                 val status = cursor.getInt(statusColumn)
                 val downloaded = cursor.getLong(downloadedColumn)
                 val total = cursor.getLong(totalColumn)
+                val percent = if (total > 0) (downloaded * 100 / total).toInt().coerceIn(0, 100) else 0
                 val statusText = when (status) {
-                    DownloadManager.STATUS_PENDING -> "Waiting"
-                    DownloadManager.STATUS_RUNNING -> {
-                        if (total > 0) "Downloading " + (downloaded * 100 / total) + "%"
-                        else "Downloading"
-                    }
+                    DownloadManager.STATUS_PENDING -> "Queued"
+                    DownloadManager.STATUS_RUNNING -> "Downloading"
                     DownloadManager.STATUS_PAUSED -> "Paused"
                     DownloadManager.STATUS_SUCCESSFUL -> "Completed"
                     DownloadManager.STATUS_FAILED -> "Failed"
-                    else -> "Unknown"
+                    else -> "Preparing"
                 }
-                ids.add(id)
-                labels.add(title + "\n" + statusText)
+                rows.add(DownloadRow(id, title, statusText, percent, if (total > 0) statusText + " · " + percent + "%" else statusText))
             }
-        } finally {
-            cursor.close()
-        }
+        } finally { cursor.close() }
 
-        if (ids.isEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("Downloads")
-                .setMessage("No downloads yet. Files downloaded from websites will appear here.")
-                .setPositiveButton("OK", null)
-                .show()
-            return
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Downloads")
-            .setItems(labels.toTypedArray()) { _, which ->
-                openDownloadedFile(manager, ids[which])
+        val pair = createFeatureDialog("Downloads", "Manage files saved from the web")
+        val dialog = pair.first
+        val body = pair.second
+        body.addView(TextView(this).apply {
+            text = rows.size.toString() + " FILE" + if (rows.size == 1) "" else "S"
+            textSize = 10f
+            letterSpacing = 1.1f
+            setTextColor(0xFF8492A4.toInt())
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(dp(3), dp(2), 0, dp(10))
+        })
+        if (rows.isEmpty()) {
+            body.addView(featureEmptyState("No downloads yet", "Files you download from websites will appear here, with their progress and status."))
+        } else {
+            rows.forEach { row ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(13), dp(12), dp(13), dp(12))
+                    background = featureSurface(Color.WHITE, 15, 0xFFE8EDF3.toInt())
+                }
+                val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                line.addView(TextView(this).apply {
+                    text = "↓"
+                    textSize = 23f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFE5683D.toInt())
+                    background = featureSurface(0xFFFFF0E9.toInt(), 12)
+                }, LinearLayout.LayoutParams(dp(42), dp(42)))
+                val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(11), 0, 0, 0) }
+                labels.addView(TextView(this).apply {
+                    text = row.title
+                    textSize = 13f
+                    maxLines = 2
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setTextColor(0xFF1D2D42.toInt())
+                })
+                labels.addView(TextView(this).apply {
+                    text = row.detail
+                    textSize = 11f
+                    setTextColor(if (row.status == "Failed") 0xFFC34F42.toInt() else 0xFF8492A4.toInt())
+                    setPadding(0, dp(4), 0, 0)
+                })
+                line.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                line.addView(TextView(this).apply { text = "›"; textSize = 25f; setTextColor(0xFF8492A4.toInt()) })
+                card.addView(line)
+                if (row.status == "Downloading" || row.status == "Queued" || row.status == "Paused") {
+                    card.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                        max = 100
+                        progress = row.progress
+                        progressTintList = android.content.res.ColorStateList.valueOf(0xFFE5683D.toInt())
+                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4)).apply { topMargin = dp(10) })
+                }
+                card.setOnClickListener {
+                    if (row.status == "Completed") openDownloadedFile(manager, row.id)
+                    else Toast.makeText(this, row.detail, Toast.LENGTH_SHORT).show()
+                }
+                body.addView(card, featureMargins(bottom = 9))
             }
-            .setPositiveButton("Refresh", null)
-            .setNegativeButton("Close", null)
-            .show()
+        }
+        body.addView(featureActionButton("Refresh downloads", true) {
+            dialog.dismiss()
+            showDownloads()
+        }, featureMargins(top = 8))
+        dialog.show()
     }
 
     private fun openDownloadedFile(manager: DownloadManager, downloadId: Long) {
@@ -1031,45 +1122,106 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
         Toast.makeText(this, "Added to reading list", Toast.LENGTH_SHORT).show()
     }
 
+
     private fun showReadingList() {
-        val list = readEntries(KEY_READING_LIST)
-        if (list.length() == 0) {
-            AlertDialog.Builder(this).setTitle("Reading list")
-                .setMessage("Pages you save to read later will appear here.")
-                .setPositiveButton("OK", null).show()
-            return
+        val entries = readEntries(KEY_READING_LIST)
+        val pair = createFeatureDialog("Reading list", "Keep useful pages ready for later")
+        val dialog = pair.first
+        val body = pair.second
+        val search = EditText(this).apply {
+            hint = "Search saved pages"
+            textSize = 14f
+            singleLine = true
+            setPadding(dp(15), dp(12), dp(15), dp(12))
+            background = featureSurface(Color.WHITE, 14, 0xFFE5EAF0.toInt())
         }
-        val labels = Array(list.length()) { i ->
-            val item = list.getJSONObject(i)
-            item.optString("title", item.optString("url"))
+        body.addView(search, featureMargins(dp(48), bottom = 12))
+        val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(listContainer)
+        fun render(query: String = "") {
+            listContainer.removeAllViews()
+            var shown = 0
+            for (i in 0 until entries.length()) {
+                val item = entries.optJSONObject(i) ?: continue
+                val title = item.optString("title", item.optString("url"))
+                val url = item.optString("url")
+                if (!title.contains(query, true) && !url.contains(query, true)) continue
+                shown++
+                listContainer.addView(featureRow("▤", title, url) {
+                    if (url.isNotBlank()) activeTab?.webView?.loadUrl(url)
+                    dialog.dismiss()
+                }, featureMargins(bottom = 8))
+            }
+            if (shown == 0) listContainer.addView(featureEmptyState("Your reading list is empty", "Save articles and pages to read them whenever you have time."))
         }
-        AlertDialog.Builder(this).setTitle("Reading list")
-            .setItems(labels) { _, which ->
-                val url = list.optJSONObject(which)?.optString("url").orEmpty()
-                if (url.isNotBlank()) activeTab?.webView?.loadUrl(url)
-            }
-            .setNeutralButton("Clear list") { _, _ ->
-                browserPrefs.edit().remove(KEY_READING_LIST).apply()
-                Toast.makeText(this, "Reading list cleared", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Close", null).show()
+        render()
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        body.addView(featureActionButton("Clear reading list", false) {
+            browserPrefs.edit().remove(KEY_READING_LIST).apply()
+            dialog.dismiss()
+            Toast.makeText(this, "Reading list cleared", Toast.LENGTH_SHORT).show()
+        }, featureMargins(top = 12))
+        dialog.show()
     }
+
 
     private fun showFindInPage() {
         val webView = activeTab?.webView ?: return
-        val input = EditText(this).apply {
-            hint = "Find text on this page"
-            setSingleLine(true)
+        val pair = createFeatureDialog("Find in page", "Search for words on the current website")
+        val dialog = pair.first
+        val body = pair.second
+        val search = EditText(this).apply {
+            hint = "Type a word or phrase"
+            textSize = 15f
+            singleLine = true
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setPadding(dp(15), dp(13), dp(15), dp(13))
+            background = featureSurface(Color.WHITE, 14, 0xFFE5EAF0.toInt())
         }
-        AlertDialog.Builder(this)
-            .setTitle("Find in page")
-            .setView(input)
-            .setNegativeButton("Close") { _, _ -> webView.clearMatches() }
-            .setPositiveButton("Find") { _, _ ->
-                val query = input.text.toString().trim()
-                if (query.isNotEmpty()) webView.findAllAsync(query)
+        body.addView(search, featureMargins(dp(52), bottom = 12))
+        val resultCount = TextView(this).apply {
+            text = "Enter text to search this page"
+            textSize = 12f
+            setTextColor(0xFF8492A4.toInt())
+            setPadding(dp(3), dp(2), 0, dp(12))
+        }
+        body.addView(resultCount)
+        webView.setFindListener { activeMatchOrdinal, numberOfMatches, _ ->
+            resultCount.text = if (numberOfMatches > 0) (activeMatchOrdinal + 1).toString() + " of " + numberOfMatches + " matches" else "No matches found"
+        }
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        controls.addView(featureActionButton("Previous", false) { webView.findNext(false) }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(6) })
+        controls.addView(featureActionButton("Next", true) { webView.findNext(true) }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(6) })
+        body.addView(controls)
+        body.addView(featureActionButton("Clear search", false) {
+            webView.clearMatches()
+            search.setText("")
+            resultCount.text = "Search cleared"
+        }, featureMargins(top = 10))
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val query = s?.toString().orEmpty()
+                if (query.isBlank()) {
+                    webView.clearMatches()
+                    resultCount.text = "Enter text to search this page"
+                } else webView.findAllAsync(query)
             }
-            .show()
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        search.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                webView.findNext(true)
+                true
+            } else false
+        }
+        dialog.setOnDismissListener { webView.clearMatches() }
+        dialog.show()
+        search.requestFocus()
     }
 
     private fun toggleDesktopSite() {
@@ -1125,6 +1277,151 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
                 Toast.makeText(this, "Selected browsing data cleared", Toast.LENGTH_SHORT).show()
             }
             .show()
+    }
+
+
+    private fun featureSurface(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+        }
+
+    private fun featureMargins(height: Int = ViewGroup.LayoutParams.WRAP_CONTENT, top: Int = 0, bottom: Int = 0) =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height).apply {
+            if (top > 0) topMargin = dp(top)
+            if (bottom > 0) bottomMargin = dp(bottom)
+        }
+
+    private fun createFeatureDialog(title: String, subtitle: String): Pair<AlertDialog, LinearLayout> {
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(18))
+            background = featureSurface(0xFFF5F7FA.toInt(), 25)
+        }
+        outer.addView(View(this).apply { background = featureSurface(0xFFD4DCE6.toInt(), 3) },
+            LinearLayout.LayoutParams(dp(42), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(14) })
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(TextView(this).apply {
+            text = title
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF17263B.toInt())
+        })
+        labels.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 11f
+            setTextColor(0xFF8391A3.toInt())
+            setPadding(0, dp(4), 0, 0)
+        })
+        header.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(TextView(this).apply {
+            text = "×"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF66768B.toInt())
+            background = featureSurface(Color.WHITE, 18)
+            setOnClickListener { featureDialogRef?.dismiss() }
+        }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        outer.addView(header, featureMargins(bottom = 16))
+        val scroll = android.widget.ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(body)
+        outer.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val dialog = AlertDialog.Builder(this).setView(outer).create()
+        featureDialogRef = dialog
+        dialog.setOnDismissListener { if (featureDialogRef === dialog) featureDialogRef = null }
+        dialog.setOnShowListener {
+            dialog.window?.apply {
+                setBackgroundDrawableResource(android.R.color.transparent)
+                setDimAmount(0.48f)
+                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.82f).toInt())
+                setGravity(Gravity.BOTTOM)
+            }
+        }
+        return dialog to body
+    }
+
+    private var featureDialogRef: AlertDialog? = null
+
+    private fun featureRow(icon: String, title: String, subtitle: String, action: () -> Unit): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = featureSurface(Color.WHITE, 15, 0xFFE8EDF3.toInt())
+        }
+        row.addView(TextView(this).apply {
+            text = icon
+            textSize = 21f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFE5683D.toInt())
+            background = featureSurface(0xFFFFF0E9.toInt(), 12)
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(11), 0, 0, 0) }
+        labels.addView(TextView(this).apply {
+            text = title
+            textSize = 13f
+            maxLines = 2
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF1D2D42.toInt())
+        })
+        labels.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 10f
+            maxLines = 1
+            setTextColor(0xFF8794A5.toInt())
+            setPadding(0, dp(4), 0, 0)
+        })
+        row.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(0xFF9AA6B5.toInt()) })
+        row.setOnClickListener { action() }
+        return row
+    }
+
+    private fun featureEmptyState(title: String, message: String): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(34), dp(20), dp(34))
+            background = featureSurface(Color.WHITE, 18, 0xFFE8EDF3.toInt())
+        }
+        box.addView(TextView(this).apply {
+            text = "◌"
+            textSize = 36f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFE5683D.toInt())
+        })
+        box.addView(TextView(this).apply {
+            text = title
+            textSize = 15f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF1D2D42.toInt())
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(5))
+        })
+        box.addView(TextView(this).apply {
+            text = message
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF8794A5.toInt())
+        })
+        return box
+    }
+
+    private fun featureActionButton(label: String, primary: Boolean, action: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(if (primary) Color.WHITE else 0xFF56677D.toInt())
+            background = featureSurface(if (primary) 0xFFE5683D.toInt() else Color.WHITE, 13,
+                if (primary) Color.TRANSPARENT else 0xFFE3E9F0.toInt())
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setOnClickListener { action() }
+        }
     }
 
     private fun makeButton(label: String, action: () -> Unit): Button =
