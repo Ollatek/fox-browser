@@ -76,8 +76,8 @@ class SettingsActivity : ComponentActivity() {
         hero.addView(heroText); contentView.addView(hero, margins(bottom = 8))
 
         section("YOU AND GOOGLE", "Your browser profile and Google-related services")
-        row("●", "Fox profile", "Not signed in", "Fox Browser does not currently have its own account system.") {
-            info("Fox profile", "You are using Fox Browser without a Fox account. Google accounts used on websites remain managed by those websites and Android.")
+        row("●", "Fox account", "Sign in or create an account", "Manage your Fox account and prepare to sync across devices.") {
+            startActivity(Intent(this, FoxAccountActivity::class.java))
         }
         row("G", "Google services", "Search provider and web sign-in", "Review how Google services work in Fox Browser.") {
             info("Google services", "Google is the default search provider when selected. Websites may offer their own Google sign-in. Fox Browser cannot read or display accounts signed into individual websites.")
