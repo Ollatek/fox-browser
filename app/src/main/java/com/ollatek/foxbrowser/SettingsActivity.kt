@@ -102,7 +102,7 @@ class SettingsActivity : ComponentActivity() {
         }
         row("♧", "Notifications", "Browser notifications", "Manage Fox Browser notification permission in Android.") { openAppNotifications() }
         row("◐", "Appearance", BrowserPrefs.theme(this), "Choose a light, dark or system theme.") {
-            choose("Appearance", themes, BrowserPrefs.theme(this)) { BrowserPrefs.setTheme(this, it); render() }
+            choose("Appearance", themes, BrowserPrefs.theme(this)) { selected -> BrowserPrefs.setTheme(this, selected); finish() }
         }
         row("A", "Accessibility", "Android accessibility options", "Use system tools such as magnification, captions and screen readers.") {
             openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, "Accessibility settings are unavailable on this device.")
