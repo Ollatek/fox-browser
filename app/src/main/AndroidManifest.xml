@@ -6,6 +6,14 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".FoxAccountActivity" android:exported="true" android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="foxbrowser" android:host="login-callback" />
+            </intent-filter>
+        </activity>
         <activity android:name=".TabsAndGroupsActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
