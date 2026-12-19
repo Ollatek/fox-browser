@@ -387,7 +387,9 @@ class MainActivity : ComponentActivity() {
 
     private fun searchEngineQueryParameter(): String = if (BrowserPrefs.searchEngine(this) == "Yahoo") "p" else "q"
 
-    private fun homePageHtml(): String = """
+    private fun homePageHtml(): String {
+        val cachedNews = browserPrefs.getString("cached_global_news", "[]") ?: "[]"
+        return """
 <!doctype html><html lang="en"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#101a2b"><title>Fox Home</title>
@@ -469,9 +471,10 @@ function renderFoxNews(items){
   content.append(meta,title,time);card.append(imageWrap,content);el.appendChild(card);
  });
 }
-try{const saved=window.FoxNews&&window.FoxNews.getCachedNews();if(saved){const cached=JSON.parse(saved);if(cached&&cached.length){renderFoxNews(cached);const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Saved headlines · updating now';}}}catch(e){}
+try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFoxNews(cached);const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Saved headlines · refreshing now';}}catch(e){}
 </script></body></html>
-    """.trimIndent()
+    """.trimIndent().replace("__CACHED_NEWS__", JSONObject.quote(cachedNews))
+    }
 
 
     private inner class NewsBridge(private val target: WebView) {
@@ -586,12 +589,26 @@ try{const saved=window.FoxNews&&window.FoxNews.getCachedNews();if(saved){const c
             )
             val articles = JSONArray()
             val sourceFeeds = mutableListOf<JSONArray>()
+            fun publishAvailableHeadlines() {
+                val partial = JSONArray()
+                for (itemIndex in 0 until 8) {
+                    for (sourceItems in sourceFeeds) {
+                        if (itemIndex < sourceItems.length()) partial.put(sourceItems.getJSONObject(itemIndex))
+                    }
+                }
+                if (partial.length() > 0) {
+                    val partialPayload = partial.toString()
+                    runOnUiThread {
+                        if (!isFinishing) target.evaluateJavascript("window.renderFoxNews && window.renderFoxNews($partialPayload)", null)
+                    }
+                }
+            }
             for ((source, feedUrl, region) in feeds) {
                 val sourceArticles = JSONArray()
                 try {
                     val connection = URL(feedUrl).openConnection() as HttpURLConnection
-                    connection.connectTimeout = 8000
-                    connection.readTimeout = 10000
+                    connection.connectTimeout = 1800
+                    connection.readTimeout = 1800
                     connection.requestMethod = "GET"
                     connection.setRequestProperty("User-Agent", "FoxBrowser/1.0 (Android)")
                     connection.setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
@@ -677,6 +694,7 @@ try{const saved=window.FoxNews&&window.FoxNews.getCachedNews();if(saved){const c
                     // A failed feed does not prevent headlines from other publishers.
                 }
                 sourceFeeds.add(sourceArticles)
+                publishAvailableHeadlines()
             }
             // Round-robin sources so a prolific publisher cannot crowd out the others.
             for (itemIndex in 0 until 8) {
@@ -685,7 +703,11 @@ try{const saved=window.FoxNews&&window.FoxNews.getCachedNews();if(saved){const c
                 }
             }
             val payload = articles.toString()
-            if (articles.length() > 0) browserPrefs.edit().putString("cached_global_news", payload).apply()
+            if (articles.length() > 0) {
+                val cache = JSONArray()
+                for (i in 0 until minOf(articles.length(), 36)) cache.put(articles.getJSONObject(i))
+                browserPrefs.edit().putString("cached_global_news", cache.toString()).apply()
+            }
             runOnUiThread {
                 if (!isFinishing) {
                     target.evaluateJavascript("window.renderFoxNews && window.renderFoxNews($payload)", null)
