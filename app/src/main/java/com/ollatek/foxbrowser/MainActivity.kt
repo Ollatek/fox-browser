@@ -33,6 +33,10 @@ import android.webkit.WebSettings
 import android.webkit.JavascriptInterface
 import android.util.Xml
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
+import android.webkit.SafeBrowsingResponse
+import android.net.http.SslError
+import android.webkit.SslErrorHandler
 import android.webkit.WebStorage
 import android.widget.Button
 import android.widget.EditText
@@ -639,10 +643,10 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun createTab(initialUrl: String = homeUrl, load: Boolean = true) {
         val webView = WebView(this).apply {
-            settings.javaScriptEnabled = true
+            settings.javaScriptEnabled = BrowserPrefs.privacyEnabled(this@MainActivity, BrowserPrefs.KEY_JAVASCRIPT, true)
             addJavascriptInterface(NewsBridge(this), "FoxNews")
             settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = true
+            settings.loadsImagesAutomatically = BrowserPrefs.privacyEnabled(this@MainActivity, BrowserPrefs.KEY_IMAGES, true)
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
             settings.builtInZoomControls = true
@@ -652,10 +656,19 @@ class MainActivity : ComponentActivity() {
             settings.allowFileAccessFromFileURLs = false
             settings.allowUniversalAccessFromFileURLs = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            CookieManager.getInstance().setAcceptCookie(
+                BrowserPrefs.privacyEnabled(this@MainActivity, BrowserPrefs.KEY_COOKIES, true)
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                CookieManager.getInstance().setAcceptThirdPartyCookies(
+                    this,
+                    BrowserPrefs.privacyEnabled(this@MainActivity, BrowserPrefs.KEY_THIRD_PARTY_COOKIES, false)
+                )
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                settings.safeBrowsingEnabled = true
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-                WebView.startSafeBrowsing(this@MainActivity, null)
+                settings.safeBrowsingEnabled =
+                    BrowserPrefs.privacyEnabled(this@MainActivity, BrowserPrefs.KEY_SAFE_BROWSING, true)
+                if (settings.safeBrowsingEnabled) WebView.startSafeBrowsing(this@MainActivity, null)
             }
 
             webViewClient = object : WebViewClient() {
@@ -664,6 +677,14 @@ class MainActivity : ComponentActivity() {
                 ): Boolean {
                     val targetUri = request?.url ?: return false
                     val target = targetUri.toString()
+                    if (request?.isForMainFrame == true &&
+                        BrowserPrefs.privacyEnabled(this@MainActivity, BrowserPrefs.KEY_HTTPS_ONLY, false) &&
+                        targetUri.scheme.equals("http", ignoreCase = true)) {
+                        val secureUri = targetUri.buildUpon().scheme("https").port(-1).build()
+                        view?.loadUrl(secureUri.toString())
+                        Toast.makeText(this@MainActivity, "Trying secure HTTPS connection", Toast.LENGTH_SHORT).show()
+                        return true
+                    }
                     // Keep Google sign-in navigation inside Fox Browser.
                     // Some Google OAuth flows may still reject embedded WebViews;
                     // that restriction is imposed by Google, not by this browser.
@@ -677,6 +698,23 @@ class MainActivity : ComponentActivity() {
                     // apps. If no compatible app is installed, keep browsing in WebView.
                     if (request?.isForMainFrame == true && openQuickAccessApp(targetUri)) return true
                     return false
+                }
+
+                override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
+                    handler?.cancel()
+                    if (activeTab?.webView === view) {
+                        Toast.makeText(this@MainActivity, "Connection blocked: certificate security error", Toast.LENGTH_LONG).show()
+                    }
+                }
+
+                override fun onSafeBrowsingHit(
+                    view: WebView?, request: WebResourceRequest?,
+                    threatType: Int, callback: SafeBrowsingResponse?
+                ) {
+                    callback?.backToSafety(true)
+                    if (activeTab?.webView === view) {
+                        Toast.makeText(this@MainActivity, "Fox blocked a potentially dangerous website", Toast.LENGTH_LONG).show()
+                    }
                 }
 
                 override fun onPageStarted(
@@ -767,6 +805,11 @@ class MainActivity : ComponentActivity() {
             })
 
             webChromeClient = object : WebChromeClient() {
+                override fun onPermissionRequest(request: PermissionRequest?) {
+                    // Deny site camera, microphone and other web permissions by default.
+                    request?.deny()
+                }
+
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                     if (activeTab?.webView === view) {
                         progressBar.progress = newProgress
