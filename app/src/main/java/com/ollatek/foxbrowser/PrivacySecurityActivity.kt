@@ -1,10 +1,14 @@
 package com.ollatek.foxbrowser
 
+import android.app.AlertDialog
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -40,25 +44,47 @@ class PrivacySecurityActivity : ComponentActivity() {
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(30)) }
         scroll.addView(list); root.addView(scroll); setContentView(root)
 
-        panel("PRIVACY CONTROLS", "Choose what websites can store and load.")
-        toggle("Cookies", "Allow websites to save cookies. Turning this off may sign you out or break some websites.", BrowserPrefs.KEY_COOKIES, true)
-        toggle("Third-party cookies", "Allow cookies from other domains embedded in a page. Off is the more private setting.", BrowserPrefs.KEY_THIRD_PARTY_COOKIES, false)
-        toggle("JavaScript", "Many modern websites need JavaScript. Turning it off can break pages and Fox Home features.", BrowserPrefs.KEY_JAVASCRIPT, true)
-        toggle("Load images", "Turn off automatic image loading to reduce data use and limit some page content.", BrowserPrefs.KEY_IMAGES, true)
+        panel("FOX PROTECTION", "Core safeguards for safer browsing.")
+        status("Safe Browsing", "Uses Android System WebView's threat service to warn about or block known phishing, malware and unwanted software pages when supported.")
+        status("Secure connection checks", "Invalid HTTPS/TLS certificates are blocked. Fox Browser never offers a bypass for certificate errors.")
+        status("Website permission shield", "Camera, microphone and other website permission requests are denied by default.")
+        status("Pop-up and mixed-content protection", "Automatic pop-up windows are restricted and insecure HTTP resources are blocked inside HTTPS pages.")
 
-        panel("SECURITY PROTECTION", "Protection applied while websites load.")
-        toggle("HTTPS-only mode", "Automatically retry main-page HTTP links using HTTPS. Some sites may not support HTTPS.", BrowserPrefs.KEY_HTTPS_ONLY, false)
-        toggle("Safe Browsing", "Use Android WebView Safe Browsing checks where supported to block known dangerous sites.", BrowserPrefs.KEY_SAFE_BROWSING, true)
+        panel("PRIVACY & TRACKING", "Limit the data websites can store and third-party trackers can collect.")
+        toggle("Block known trackers", "Blocks requests to a built-in list of common advertising and analytics domains. Some embedded content or site analytics may not load.", BrowserPrefs.KEY_TRACKER_BLOCKING, true)
+        toggle("Cookies", "Allow websites to save sign-in and preference cookies. Turning this off may sign you out of websites.", BrowserPrefs.KEY_COOKIES, true)
+        toggle("Third-party cookies", "Allow cookies from other domains embedded in a page. Keep this off for stronger privacy.", BrowserPrefs.KEY_THIRD_PARTY_COOKIES, false)
+        toggle("JavaScript", "Many modern websites need JavaScript. Disabling it can break websites and Fox Home features.", BrowserPrefs.KEY_JAVASCRIPT, true)
+        toggle("Load images", "Disable automatic image loading to reduce data use and limit some page content.", BrowserPrefs.KEY_IMAGES, true)
 
-        panel("PROTECTION ALREADY ACTIVE", "These safeguards are enforced by Fox Browser.")
-        status("Mixed content blocking", "Insecure HTTP resources are blocked inside secure HTTPS pages.")
+        panel("CONNECTION SECURITY", "Prefer encrypted connections and safer page loading.")
+        toggle("HTTPS-only mode", "When you open an HTTP page, Fox retries the main page using HTTPS. Sites without HTTPS may not open.", BrowserPrefs.KEY_HTTPS_ONLY, false)
+        toggle("Safe Browsing", "Enable Android WebView checks for known phishing, malware and unwanted software URLs. Requires WebView support and updated threat data.", BrowserPrefs.KEY_SAFE_BROWSING, true)
+
+        panel("YOUR BROWSING DATA", "Remove locally stored website data from this device.")
+        actionCard("Clear cookies & site data", "Signs you out of websites and removes website storage such as local data. Does not delete bookmarks.", "CLEAR SITE DATA") {
+            AlertDialog.Builder(this)
+                .setTitle("Clear cookies and site data?")
+                .setMessage("This will sign you out of websites and remove locally stored website data. Your bookmarks and saved reading list will remain.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Clear data") { _, _ ->
+                    CookieManager.getInstance().removeAllCookies {
+                        CookieManager.getInstance().flush()
+                    }
+                    WebStorage.getInstance().deleteAllData()
+                    Toast.makeText(this, "Cookies and website data cleared", Toast.LENGTH_LONG).show()
+                }
+                .show()
+        }
+
+        panel("ADDITIONAL SAFEGUARDS", "Restrictions that are always applied by Fox Browser.")
         status("Local file access restriction", "Web pages cannot freely access files or content stored on your phone.")
-        status("Pop-up restriction", "Automatic JavaScript pop-up windows and multiple-window browsing are disabled.")
-        status("Website permission requests", "Camera, microphone and other WebView permission requests are denied by default.")
-        status("Certificate error blocking", "Pages with invalid TLS/SSL certificates are blocked; there is no bypass.")
+        status("Third-party cookies off by default", "Cross-site cookies are disabled unless you explicitly enable them.")
+        status("Mixed content blocking", "Insecure HTTP resources are blocked inside secure HTTPS pages.")
+        status("No certificate bypass", "Pages with invalid TLS/SSL certificates are cancelled instead of allowing an unsafe override.")
 
-        panel("PRIVACY NOTICE & LIMITS", "What Fox Browser currently does—and does not—protect.")
-        note("Fox Browser stores browsing data such as history, bookmarks, tabs, cookies and cached website data on your device to provide browser functions. Cookies and website storage may be used by sites for sign-in, preferences and analytics. You can restrict cookies, third-party cookies, JavaScript and images here.\n\nFox Browser does not anonymise your traffic. Websites, your network provider and services you use may still receive information such as your IP address and requests. Search providers receive searches submitted to them.\n\nFox Browser currently does not provide a full tracker-blocking list, private/incognito profile, per-site permission approvals, VPN, antivirus scan or password manager. HTTPS-only mode retries main-page HTTP navigation; it cannot guarantee every subresource or redirect uses HTTPS. Safe Browsing depends on Android System WebView support and its threat data. Use Clear browsing data in the browser menu to remove selected local browsing information.")
+        panel("PRIVACY TRANSPARENCY", "Understand what these protections can and cannot do.")
+        note("Fox Browser keeps browsing history, bookmarks, tabs and some website data on your device to provide browser features. Websites and your network provider may still see your IP address and connection requests. Search providers receive the searches you submit.\n\nTracker blocking uses a small built-in list of known advertising and analytics domains; it is not a complete tracker database and cannot identify every malicious or tracking site. Safe Browsing depends on Android System WebView and its available threat data. No browser can guarantee that every harmful website will be detected.\n\nFox Browser does not currently provide a VPN, anonymous browsing, full antivirus scanning, password manager, or a separate incognito profile. HTTPS-only mode retries main-frame HTTP navigation; it cannot guarantee every redirect or embedded resource is HTTPS. For best protection, keep Android and Android System WebView updated.")
     }
 
     private fun panel(title: String, subtitle: String) {
@@ -91,6 +117,14 @@ class PrivacySecurityActivity : ComponentActivity() {
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13), dp(11), dp(13), dp(11)); background = rounded(Color.WHITE) }
         card.addView(TextView(this).apply { text = "✓  $title"; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(0xFF247A55.toInt()) })
         card.addView(TextView(this).apply { text = description; textSize = 10f; setTextColor(muted); setPadding(0, dp(4), 0, 0) })
+        list.addView(card, marginBottom(8))
+    }
+
+    private fun actionCard(title: String, description: String, buttonText: String, action: () -> Unit) {
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13), dp(12), dp(13), dp(12)); background = rounded(Color.WHITE) }
+        card.addView(TextView(this).apply { text = title; textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(ink) })
+        card.addView(TextView(this).apply { text = description; textSize = 10f; setTextColor(muted); setPadding(0, dp(4), 0, dp(9)) })
+        card.addView(Button(this).apply { text = buttonText; isAllCaps = false; setOnClickListener { action() } })
         list.addView(card, marginBottom(8))
     }
 
