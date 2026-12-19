@@ -14,6 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -22,6 +23,8 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebSettings
+import android.webkit.CookieManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
@@ -204,6 +207,16 @@ class MainActivity : ComponentActivity() {
             settings.setSupportMultipleWindows(false)
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                settings.safeBrowsingEnabled = true
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                WebView.enableSafeBrowsing(this@MainActivity, null)
+            }
 
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
@@ -278,12 +291,26 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadHomePage() {
-        activeTab?.webView?.let { loadHomeInto(it) }
+        val webView = activeTab?.webView ?: return
+        if (BrowserPrefs.homeMode(this) == "Custom website" && BrowserPrefs.customHome(this).isNotBlank()) {
+            webView.loadUrl(BrowserPrefs.customHome(this))
+        } else {
+            loadHomeInto(webView)
+        }
     }
 
     private fun loadHomeInto(webView: WebView) {
         webView.loadDataWithBaseURL(homeUrl, homePageHtml(), "text/html", "UTF-8", null)
     }
+
+    private fun searchEngineBaseUrl(): String = when (BrowserPrefs.searchEngine(this)) {
+        "Bing" -> "https://www.bing.com/search"
+        "DuckDuckGo" -> "https://duckduckgo.com/"
+        "Yahoo" -> "https://search.yahoo.com/search"
+        else -> "https://www.google.com/search"
+    }
+
+    private fun searchEngineQueryParameter(): String = if (BrowserPrefs.searchEngine(this) == "Yahoo") "p" else "q"
 
     private fun homePageHtml(): String = """
 <!doctype html><html lang="en"><head>
@@ -313,8 +340,8 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
 </style></head><body>
 <section class="hero"><div class="brand">FOX BROWSER</div><h1>Browse beyond<br>the ordinary.</h1>
 <p class="sub">A simpler, faster place to explore the web.</p>
-<form class="search" action="https://www.google.com/search" method="get">
-<input name="q" type="search" placeholder="Search or enter a website" autocomplete="off"><button type="submit">Search</button></form></section>
+<form class="search" action="${searchEngineBaseUrl()}" method="get">
+<input name="${searchEngineQueryParameter()}" type="search" placeholder="Search or enter a website" autocomplete="off"><button type="submit">Search</button></form></section>
 <main><div class="section"><h2>Quick access</h2><span class="muted">Your favourite places</span></div>
 <div class="sites">
 <a class="site" href="https://www.youtube.com"><div class="ico">▶</div><span>YouTube</span></a>
@@ -410,7 +437,7 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
         val url = when {
             input.startsWith("https://", true) || input.startsWith("http://", true) -> input
             input.contains(".") && !input.contains(" ") -> "https://$input"
-            else -> "https://www.google.com/search?q=" + android.net.Uri.encode(input)
+            else -> BrowserPrefs.searchUrl(this, input)
         }
         activeTab?.webView?.loadUrl(url)
         addressBar.clearFocus()
@@ -645,7 +672,7 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
     private fun showBrowserMenu() {
         val options = arrayOf(
             "Reload page", "Save bookmark", "Bookmarks", "Browsing history",
-            "Downloads", "Share page"
+            "Downloads", "Share page", "Settings"
         )
         AlertDialog.Builder(this)
             .setTitle("Fox Browser")
@@ -657,6 +684,7 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
                     3 -> showSavedPages(true)
                     4 -> showDownloads()
                     5 -> shareCurrentPage()
+                    6 -> startActivity(Intent(this, SettingsActivity::class.java))
                 }
             }
             .show()
