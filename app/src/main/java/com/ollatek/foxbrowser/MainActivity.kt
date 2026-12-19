@@ -412,7 +412,7 @@ h2{font-size:17px;margin:0;font-weight:700;color:#1c2b40}.muted{font-size:12px;c
 .tip{margin-top:22px;padding:17px;border-radius:16px;background:#e8eff7;color:#29415c}.tip b{font-size:13px}
 .tip p{font-size:12px;line-height:1.5;margin:6px 0 0;color:#61758c}
 footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:active,button:active{opacity:.75}
-.news-head{display:flex;align-items:center;justify-content:space-between;margin:26px 2px 13px}.news-head h2{display:flex;align-items:center;gap:8px}.live-dot{width:8px;height:8px;border-radius:50%;background:#e65342;display:inline-block;box-shadow:0 0 0 4px #e653421c}.refresh-news{border:0;background:#fff0e9;color:#c94c2d;border-radius:10px;padding:8px 11px;font-weight:700;font-size:11px}.news-list{display:grid;gap:14px}.news-card{display:block;overflow:hidden;background:#fff;border:1px solid #e5ebf2;border-radius:18px;text-decoration:none;color:#203148;box-shadow:0 5px 18px #1d355410;transition:transform .16s ease}.news-card:active{transform:scale(.985)}.news-image-wrap{height:174px;position:relative;background:linear-gradient(135deg,#172b45,#42617f);overflow:hidden}.news-image{width:100%;height:100%;display:block;object-fit:cover}.news-image-fallback{height:100%;display:flex;align-items:center;justify-content:center;color:#dce8f5;font-size:38px;background:radial-gradient(circle at 75% 25%,#e5683d55,transparent 38%),linear-gradient(135deg,#14253c,#355777)}.news-image-label{position:absolute;left:12px;bottom:11px;background:#101a2bd9;color:#fff;padding:6px 9px;border-radius:7px;font-size:9px;font-weight:700;letter-spacing:1px}.news-content{padding:13px 14px 15px}.news-meta{display:flex;gap:7px;align-items:center;color:#e65b35;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}.news-card b{font-size:14px;line-height:1.45;display:block}.news-time{font-size:10px;color:#8793a2;margin-top:9px;display:block}.news-state{padding:17px;text-align:center;background:#fff;border:1px solid #e8edf3;border-radius:14px;color:#8290a2;font-size:12px;line-height:1.5}
+.news-head{display:flex;align-items:center;justify-content:space-between;margin:26px 2px 13px}.news-head h2{display:flex;align-items:center;gap:8px}.live-dot{width:8px;height:8px;border-radius:50%;background:#e65342;display:inline-block;box-shadow:0 0 0 4px #e653421c}.refresh-news{border:0;background:#fff0e9;color:#c94c2d;border-radius:10px;padding:8px 11px;font-weight:700;font-size:11px}.news-filters{display:flex;gap:8px;margin:0 0 12px}.news-filter{border:1px solid #e3e9f0;background:#fff;color:#5c6d80;border-radius:20px;padding:8px 14px;font-size:11px;font-weight:700}.news-filter.active{background:#172b45;color:#fff;border-color:#172b45}.news-list{display:grid;gap:14px}.news-card{display:block;overflow:hidden;background:#fff;border:1px solid #e5ebf2;border-radius:18px;text-decoration:none;color:#203148;box-shadow:0 5px 18px #1d355410;transition:transform .16s ease}.news-card:active{transform:scale(.985)}.news-image-wrap{height:174px;position:relative;background:linear-gradient(135deg,#172b45,#42617f);overflow:hidden}.news-image{width:100%;height:100%;display:block;object-fit:cover}.news-image-fallback{height:100%;display:flex;align-items:center;justify-content:center;color:#dce8f5;font-size:38px;background:radial-gradient(circle at 75% 25%,#e5683d55,transparent 38%),linear-gradient(135deg,#14253c,#355777)}.news-image-label{position:absolute;left:12px;bottom:11px;background:#101a2bd9;color:#fff;padding:6px 9px;border-radius:7px;font-size:9px;font-weight:700;letter-spacing:1px}.news-content{padding:13px 14px 15px}.news-meta{display:flex;gap:7px;align-items:center;color:#e65b35;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}.news-card b{font-size:14px;line-height:1.45;display:block}.news-time{font-size:10px;color:#8793a2;margin-top:9px;display:block}.news-state{padding:17px;text-align:center;background:#fff;border:1px solid #e8edf3;border-radius:14px;color:#8290a2;font-size:12px;line-height:1.5}
 </style></head><body>
 <section class="hero"><div class="brand">FOX BROWSER</div><h1>Browse beyond<br>the ordinary.</h1>
 <p class="sub">A simpler, faster place to explore the web.</p>
@@ -428,8 +428,10 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
 <a class="site" href="https://www.instagram.com"><div class="ico instagram"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="ig" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#FFB02E"/><stop offset=".5" stop-color="#F02D75"/><stop offset="1" stop-color="#7655D9"/></linearGradient></defs><rect x="5" y="5" width="38" height="38" rx="11" fill="url(#ig)"/><rect x="13" y="13" width="22" height="22" rx="7" fill="none" stroke="#fff" stroke-width="3"/><circle cx="24" cy="24" r="5.5" fill="none" stroke="#fff" stroke-width="3"/><circle cx="32" cy="16" r="2" fill="#fff"/></svg></div><span>Instagram</span></a>
 <a class="site" href="https://www.wikipedia.org"><div class="ico wikipedia"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#fff" stroke="#30363d" stroke-width="2"/><path fill="#30363d" d="M8 17h9v2h-2l4 12 4-12h-2v-2h9v2h-2l4 12 4-12h-2v-2h6v2h-2l-7 17h-2l-5-13-5 13h-2l-7-17h-2z"/></svg></div><span>Wikipedia</span></a>
 <a class="site" href="https://chatgpt.com"><div class="ico chatgpt"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="#0D8B79" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" d="M24 7a9 9 0 0 1 8.8 7.2 9 9 0 0 1 7.1 12.5 9 9 0 0 1-5.1 11.8A9 9 0 0 1 22 42a9 9 0 0 1-10.4-7.1 9 9 0 0 1-3.1-13.8A9 9 0 0 1 17 9.4 9 9 0 0 1 24 7z"/><path fill="none" stroke="#0D8B79" stroke-width="3" stroke-linecap="round" d="M24 15v18m-8-13 16 9M16 29l16-9"/></svg></div><span>ChatGPT</span></a>
-</div><div class="news-head"><h2><span class="live-dot"></span>World News</h2><button class="refresh-news" onclick="setFoxNewsLoading();window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div><div id="news-updated" style="font-size:10px;color:#8793a2;margin:-7px 0 12px 2px">Checking global headlines…</div>
-<div id="fox-news-list" class="news-list"><div class="news-state">Loading the latest headlines from around the world…</div></div>
+</div><div class="news-head"><h2><span class="live-dot"></span>Top Stories</h2><button class="refresh-news" onclick="setFoxNewsLoading();window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div>
+<div class="news-filters"><button class="news-filter active" onclick="filterFoxNews('All',this)">All</button><button class="news-filter" onclick="filterFoxNews('Nigeria',this)">🇳🇬 Nigeria</button><button class="news-filter" onclick="filterFoxNews('World',this)">🌍 World</button></div>
+<div id="news-updated" style="font-size:10px;color:#8793a2;margin:0 0 12px 2px">Loading saved headlines…</div>
+<div id="fox-news-list" class="news-list"><div class="news-state">Loading headlines…</div></div>
 <div class="section" style="margin-top:27px"><h2>Your browser tools</h2><span class="muted">Manage your browsing</span></div>
 <div class="tools">
 <a class="tool" href="fox://bookmarks"><div class="ico">★</div><div><b>Bookmarks</b><small>Saved websites</small></div></a>
@@ -439,14 +441,19 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
 </div><div class="tip"><b>Make the web yours</b><p>Save useful pages with ★ Save. Find them anytime in Bookmarks, or revisit pages from your History.</p></div></main>
 <footer>FOX BROWSER · Made for everyday browsing</footer>
 <script>
-function setFoxNewsLoading(){const el=document.getElementById('news-updated');if(el)el.textContent='Checking for new headlines…';}
+function setFoxNewsLoading(){const el=document.getElementById('news-updated');if(el)el.textContent='Checking for fresh headlines…';}
+window.foxNewsItems=[];window.foxNewsRegion='All';
+function filterFoxNews(region,button){window.foxNewsRegion=region;document.querySelectorAll('.news-filter').forEach(b=>b.classList.remove('active'));if(button)button.classList.add('active');renderFoxNews(window.foxNewsItems);}
 setInterval(()=>{if(window.FoxNews)window.FoxNews.refresh();},60000);
 function renderFoxNews(items){
  const el=document.getElementById('fox-news-list');if(!el)return;
  if(!items||!items.length){if(!el.children.length)el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return;}
+ window.foxNewsItems=items;
+ const visible=window.foxNewsRegion==='All'?items:items.filter(item=>(item.region||'World')===window.foxNewsRegion);
  el.innerHTML='';
- const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Updated '+new Date().toLocaleTimeString();
- items.slice(0,12).forEach(item=>{
+ const stamp=document.getElementById('news-updated');if(stamp&&stamp.textContent==='Loading saved headlines…')stamp.textContent='Saved headlines · refreshing in background';
+ if(!visible.length){el.innerHTML='<div class="news-state">No '+window.foxNewsRegion+' headlines are available right now. Try Refresh.</div>';return;}
+ visible.slice(0,12).forEach(item=>{
   const card=document.createElement('a');card.className='news-card';card.href='#';card.addEventListener('click',event=>{event.preventDefault();if(window.FoxNews)window.FoxNews.openArticle(item.url||'',item.title||'',item.source||'World News',item.published||'',item.image||'');});
   const imageWrap=document.createElement('div');imageWrap.className='news-image-wrap';
   if(item.image){
@@ -454,20 +461,22 @@ function renderFoxNews(items){
    img.onerror=()=>{imageWrap.innerHTML='<div class="news-image-fallback">🌍</div>';};
    imageWrap.appendChild(img);
   }else{imageWrap.innerHTML='<div class="news-image-fallback">🌍</div>';}
-  const imageLabel=document.createElement('span');imageLabel.className='news-image-label';imageLabel.textContent='WORLD NEWS';imageWrap.appendChild(imageLabel);
+  const imageLabel=document.createElement('span');imageLabel.className='news-image-label';imageLabel.textContent=(item.region||'World').toUpperCase()+' NEWS';imageWrap.appendChild(imageLabel);
   const content=document.createElement('div');content.className='news-content';
-  const meta=document.createElement('div');meta.className='news-meta';meta.textContent=item.source||'World News';
+  const meta=document.createElement('div');meta.className='news-meta';meta.textContent=(item.region==='Nigeria'?'🇳🇬 Nigeria · ':'🌍 World · ')+(item.source||'News');
   const title=document.createElement('b');title.textContent=item.title||'News update';
   const time=document.createElement('span');time.className='news-time';time.textContent=item.published||'Latest update';
   content.append(meta,title,time);card.append(imageWrap,content);el.appendChild(card);
  });
 }
+try{const saved=window.FoxNews&&window.FoxNews.getCachedNews();if(saved){const cached=JSON.parse(saved);if(cached&&cached.length){renderFoxNews(cached);const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Saved headlines · updating now';}}}catch(e){}
 </script></body></html>
     """.trimIndent()
 
 
     private inner class NewsBridge(private val target: WebView) {
         @JavascriptInterface fun refresh() { runOnUiThread { fetchGlobalNews(target) } }
+        @JavascriptInterface fun getCachedNews(): String = browserPrefs.getString("cached_global_news", "[]") ?: "[]"
         @JavascriptInterface fun openArticle(url: String, title: String, source: String, published: String, image: String) {
             runOnUiThread {
                 if (!url.startsWith("https://")) Toast.makeText(this@MainActivity, "Article link unavailable", Toast.LENGTH_SHORT).show()
@@ -564,16 +573,20 @@ function renderFoxNews(items){
         newsFetchInProgress = true
         newsExecutor.execute {
             val feeds = listOf(
-                "Al Jazeera" to "https://www.aljazeera.com/xml/rss/all.xml",
-                "BBC World" to "https://feeds.bbci.co.uk/news/world/rss.xml",
-                "The Guardian" to "https://www.theguardian.com/world/rss",
-                "NPR World" to "https://feeds.npr.org/1004/rss.xml",
-                "Deutsche Welle" to "https://rss.dw.com/rdf/rss-en-all",
-                "France 24" to "https://www.france24.com/en/rss"
+                Triple("Premium Times", "https://www.premiumtimesng.com/feed/", "Nigeria"),
+                Triple("Channels TV", "https://www.channelstv.com/feed/", "Nigeria"),
+                Triple("Punch", "https://punchng.com/feed/", "Nigeria"),
+                Triple("TheCable", "https://www.thecable.ng/feed/", "Nigeria"),
+                Triple("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "World"),
+                Triple("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "World"),
+                Triple("The Guardian", "https://www.theguardian.com/world/rss", "World"),
+                Triple("NPR World", "https://feeds.npr.org/1004/rss.xml", "World"),
+                Triple("Deutsche Welle", "https://rss.dw.com/rdf/rss-en-all", "World"),
+                Triple("France 24", "https://www.france24.com/en/rss", "World")
             )
             val articles = JSONArray()
             val sourceFeeds = mutableListOf<JSONArray>()
-            for ((source, feedUrl) in feeds) {
+            for ((source, feedUrl, region) in feeds) {
                 val sourceArticles = JSONArray()
                 try {
                     val connection = URL(feedUrl).openConnection() as HttpURLConnection
@@ -644,6 +657,7 @@ function renderFoxNews(items){
                                                         put("title", title.trim())
                                                         put("url", link.trim())
                                                         put("source", source)
+                                                        put("region", region)
                                                         put("published", published.trim())
                                                         put("image", imageUrl.trim())
                                                     })
@@ -671,6 +685,7 @@ function renderFoxNews(items){
                 }
             }
             val payload = articles.toString()
+            if (articles.length() > 0) browserPrefs.edit().putString("cached_global_news", payload).apply()
             runOnUiThread {
                 if (!isFinishing) {
                     target.evaluateJavascript("window.renderFoxNews && window.renderFoxNews($payload)", null)
