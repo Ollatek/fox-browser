@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var pageTitle: TextView
     private lateinit var tabStrip: LinearLayout
     private lateinit var pageContainer: LinearLayout
-    private val homeUrl = "https://www.google.com"
+    private val homeUrl = "https://fox.browser/home"
     private val browserPrefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
 
     private val activeTab: BrowserTab?
@@ -145,7 +145,7 @@ class MainActivity : ComponentActivity() {
             activeTab?.webView?.let { if (it.canGoForward()) it.goForward() }
         })
         navigationRow.addView(makeButton("↻") { activeTab?.webView?.reload() })
-        navigationRow.addView(makeButton("Home") { activeTab?.webView?.loadUrl(homeUrl) })
+        navigationRow.addView(makeButton("Home") { loadHomePage() })
         navigationRow.addView(makeButton("Share") { shareCurrentPage() })
 
         val libraryRow = LinearLayout(this).apply {
@@ -218,14 +218,24 @@ class MainActivity : ComponentActivity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
                     view: WebView?, request: WebResourceRequest?
-                ): Boolean = false
+                ): Boolean {
+                    val target = request?.url?.toString() ?: return false
+                    when (target) {
+                        "fox://bookmarks" -> { showSavedPages(false); return true }
+                        "fox://history" -> { showSavedPages(true); return true }
+                        "fox://downloads" -> { showDownloads(); return true }
+                        "fox://home" -> { loadHomePage(); return true }
+                    }
+                    return false
+                }
 
                 override fun onPageStarted(
                     view: WebView?, url: String?, favicon: android.graphics.Bitmap?
                 ) {
                     if (activeTab?.webView === view) {
-                        url?.let { addressBar.setText(it) }
-                        pageTitle.text = "Loading…"
+                        if (url == homeUrl) addressBar.setText("")
+                        else url?.let { addressBar.setText(it) }
+                        pageTitle.text = if (url == homeUrl) "Fox Home" else "Loading…"
                         progressBar.visibility = View.VISIBLE
                     }
                     updateTabLabelFor(view)
@@ -234,9 +244,14 @@ class MainActivity : ComponentActivity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     updateTabLabelFor(view)
                     if (activeTab?.webView === view) {
-                        url?.let { addressBar.setText(it) }
-                        pageTitle.text = view?.title ?: "Page loaded"
-                        recordHistory(view?.title.orEmpty(), url.orEmpty())
+                        if (url == homeUrl) {
+                            addressBar.setText("")
+                            pageTitle.text = "Fox Home"
+                        } else {
+                            url?.let { addressBar.setText(it) }
+                            pageTitle.text = view?.title ?: "Page loaded"
+                            recordHistory(view?.title.orEmpty(), url.orEmpty())
+                        }
                     }
                 }
             }
@@ -267,8 +282,68 @@ class MainActivity : ComponentActivity() {
         tabs.add(tab)
         switchToTab(tab.id)
         refreshTabStrip()
-        if (load) webView.loadUrl(initialUrl)
+        if (load) {
+            if (initialUrl == homeUrl) loadHomeInto(webView) else webView.loadUrl(initialUrl)
+        }
     }
+
+    private fun loadHomePage() {
+        activeTab?.webView?.let { loadHomeInto(it) }
+    }
+
+    private fun loadHomeInto(webView: WebView) {
+        webView.loadDataWithBaseURL(homeUrl, homePageHtml(), "text/html", "UTF-8", null)
+    }
+
+    private fun homePageHtml(): String = """
+<!doctype html><html lang="en"><head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#101a2b"><title>Fox Home</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172235;font-family:Arial,sans-serif}
+.hero{background:linear-gradient(145deg,#101a2b,#1d3554);padding:28px 20px 34px;color:#fff;border-radius:0 0 26px 26px}
+.brand{font-size:13px;letter-spacing:3px;font-weight:700;color:#a9c7e8}
+h1{font-size:29px;line-height:1.15;margin:14px 0 7px;font-weight:700}
+.sub{font-size:14px;color:#c7d5e5;margin:0 0 22px}
+.search{display:flex;background:#fff;border-radius:14px;padding:5px;box-shadow:0 8px 24px #07132655}
+.search input{min-width:0;flex:1;border:0;outline:0;padding:13px 12px;font-size:15px;color:#172235;background:transparent}
+.search button{border:0;border-radius:10px;background:#e65b35;color:#fff;font-weight:700;padding:0 17px;font-size:14px}
+main{padding:22px 17px 30px}.section{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 13px}
+h2{font-size:17px;margin:0;font-weight:700;color:#1c2b40}.muted{font-size:12px;color:#8290a2}
+.sites{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 9px;margin-bottom:27px}
+.site{background:#fff;border:1px solid #e8edf3;border-radius:15px;padding:14px 4px 11px;text-align:center;text-decoration:none;color:#26364b;box-shadow:0 3px 10px #1d35540b}
+.ico{width:38px;height:38px;border-radius:13px;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;background:#edf2f8;color:#24415f;font-weight:800;font-size:15px}
+.site span{font-size:11px;font-weight:600}.tools{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.tool{display:flex;align-items:center;gap:12px;padding:15px 13px;background:#fff;border:1px solid #e8edf3;border-radius:15px;text-decoration:none;color:#203148;min-height:76px;box-shadow:0 3px 10px #1d35540b}
+.tool .ico{flex:none;margin:0;width:39px;height:39px;background:#fff0e9;color:#c94c2d}
+.tool b{display:block;font-size:13px;margin-bottom:4px}.tool small{font-size:10px;color:#8793a2}
+.tip{margin-top:22px;padding:17px;border-radius:16px;background:#e8eff7;color:#29415c}.tip b{font-size:13px}
+.tip p{font-size:12px;line-height:1.5;margin:6px 0 0;color:#61758c}
+footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:active,button:active{opacity:.75}
+</style></head><body>
+<section class="hero"><div class="brand">FOX BROWSER</div><h1>Browse beyond<br>the ordinary.</h1>
+<p class="sub">A simpler, faster place to explore the web.</p>
+<form class="search" action="https://www.google.com/search" method="get">
+<input name="q" type="search" placeholder="Search or enter a website" autocomplete="off"><button type="submit">Search</button></form></section>
+<main><div class="section"><h2>Quick access</h2><span class="muted">Your favourite places</span></div>
+<div class="sites">
+<a class="site" href="https://www.youtube.com"><div class="ico">▶</div><span>YouTube</span></a>
+<a class="site" href="https://web.whatsapp.com"><div class="ico">W</div><span>WhatsApp</span></a>
+<a class="site" href="https://www.facebook.com"><div class="ico">f</div><span>Facebook</span></a>
+<a class="site" href="https://mail.google.com"><div class="ico">M</div><span>Gmail</span></a>
+<a class="site" href="https://www.tiktok.com"><div class="ico">♪</div><span>TikTok</span></a>
+<a class="site" href="https://www.instagram.com"><div class="ico">◎</div><span>Instagram</span></a>
+<a class="site" href="https://www.wikipedia.org"><div class="ico">W</div><span>Wikipedia</span></a>
+<a class="site" href="https://chatgpt.com"><div class="ico">✳</div><span>ChatGPT</span></a>
+</div><div class="section"><h2>Your browser tools</h2><span class="muted">Manage your browsing</span></div>
+<div class="tools">
+<a class="tool" href="fox://bookmarks"><div class="ico">★</div><div><b>Bookmarks</b><small>Saved websites</small></div></a>
+<a class="tool" href="fox://history"><div class="ico">◷</div><div><b>History</b><small>Recently visited</small></div></a>
+<a class="tool" href="fox://downloads"><div class="ico">↓</div><div><b>Downloads</b><small>Your downloaded files</small></div></a>
+<a class="tool" href="fox://home"><div class="ico">⌂</div><div><b>New tab</b><small>Start a fresh page</small></div></a>
+</div><div class="tip"><b>Make the web yours</b><p>Save useful pages with ★ Save. Find them anytime in Bookmarks, or revisit pages from your History.</p></div></main>
+<footer>FOX BROWSER · Made for everyday browsing</footer></body></html>
+    """.trimIndent()
 
     private fun switchToTab(tabId: Int) {
         val tab = tabs.firstOrNull { it.id == tabId } ?: return
@@ -279,8 +354,8 @@ class MainActivity : ComponentActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
-        addressBar.setText(tab.webView.url.orEmpty())
-        pageTitle.text = tab.webView.title ?: tab.title
+        addressBar.setText(if (tab.webView.url == homeUrl) "" else tab.webView.url.orEmpty())
+        pageTitle.text = if (tab.webView.url == homeUrl) "Fox Home" else (tab.webView.title ?: tab.title)
         progressBar.visibility = View.GONE
         refreshTabStrip()
     }
@@ -567,7 +642,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putStringArrayList(
             STATE_TAB_URLS,
-            ArrayList(tabs.map { it.webView.url ?: homeUrl })
+            ArrayList(tabs.map { if (it.webView.url == homeUrl || it.webView.url.isNullOrBlank()) homeUrl else it.webView.url!! })
         )
         outState.putInt(STATE_ACTIVE_TAB, activeTabId)
         super.onSaveInstanceState(outState)
