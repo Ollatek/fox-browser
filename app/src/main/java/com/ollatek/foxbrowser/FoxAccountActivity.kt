@@ -45,11 +45,20 @@ internal object FoxAuth {
             return result
         } finally { c.disconnect() }
     }
-    fun google(context:Context):String {
+    private fun pkce(context:Context):String {
         val bytes=ByteArray(64).also{SecureRandom().nextBytes(it)}
         val verifier=Base64.encodeToString(bytes,Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
         val challenge=Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()),Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
         Vault(context).saveVerifier(verifier)
+        return challenge
+    }
+    fun signup(context:Context,email:String,password:String,displayName:String):JSONObject {
+        val challenge=pkce(context)
+        val path="signup?redirect_to=${Uri.encode(redirect)}&code_challenge=$challenge&code_challenge_method=s256"
+        return call(path,JSONObject().put("email",email).put("password",password).put("data",JSONObject().put("display_name",displayName)))
+    }
+    fun google(context:Context):String {
+        val challenge=pkce(context)
         return "$base/auth/v1/authorize?provider=google&redirect_to=${Uri.encode(redirect)}&code_challenge=$challenge&code_challenge_method=s256"
     }
     fun exchange(context:Context,code:String) {
@@ -93,9 +102,9 @@ class FoxAccountActivity:ComponentActivity(){
         val u=i.data?:return false
         if(u.scheme!="foxbrowser"||u.host!="login-callback")return false
         val code=u.getQueryParameter("code")
-        if(code.isNullOrBlank()){render();status.text=u.getQueryParameter("error_description")?: "Google sign-in was not completed.";return true}
-        render();status.text="Completing Google sign-in…"
-        pool.execute{try{FoxAuth.exchange(this,code);runOnUiThread{signedIn()}}catch(e:Exception){runOnUiThread{status.text=e.message?: "Google sign-in failed."}}}
+        if(code.isNullOrBlank()){render();status.text=u.getQueryParameter("error_description")?: "Account confirmation could not be completed. Please try signing in again.";return true}
+        render();status.text="Completing Fox account sign-in…"
+        pool.execute{try{FoxAuth.exchange(this,code);runOnUiThread{signedIn()}}catch(e:Exception){runOnUiThread{status.text=e.message?: "Account confirmation failed. Please try again."}}}
         return true
     }
     private fun render(){
@@ -127,9 +136,9 @@ class FoxAccountActivity:ComponentActivity(){
         if(signup&&n.length<2){status.text="Enter your name.";return}
         status.text=if(signup)"Creating account…" else "Signing in…"
         pool.execute{try{
-            val result=if(signup)FoxAuth.call("signup",JSONObject().put("email",e).put("password",pw).put("data",JSONObject().put("display_name",n))) else FoxAuth.call("token?grant_type=password",JSONObject().put("email",e).put("password",pw))
+            val result=if(signup)FoxAuth.signup(this,e,pw,n) else FoxAuth.call("token?grant_type=password",JSONObject().put("email",e).put("password",pw))
             if(result.has("access_token"))Vault(this).save(result)
-            runOnUiThread{if(result.has("access_token"))signedIn() else status.text="Check your email for the confirmation link, then return and sign in."}
+            runOnUiThread{if(result.has("access_token"))signedIn() else status.text="Confirmation email requested. Open the link on this device and choose Fox Browser when prompted to finish setting up your account."}
         }catch(x:Exception){runOnUiThread{status.text=x.message?: "Could not complete sign-in."}}}
     }
     private fun checkSession(){status.text="Checking account…";pool.execute{val s=FoxAuth.refresh(this);runOnUiThread{if(s!=null)signedIn()else status.text="Sign in or create a Fox account to get started."}}}
