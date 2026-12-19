@@ -2,6 +2,7 @@ package com.ollatek.foxbrowser
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.ClipData
 import android.app.DownloadManager
@@ -37,6 +38,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.activity.OnBackPressedCallback
 import org.xmlpull.v1.XmlPullParser
 import java.net.HttpURLConnection
@@ -286,7 +288,16 @@ class MainActivity : ComponentActivity() {
                 override fun shouldOverrideUrlLoading(
                     view: WebView?, request: WebResourceRequest?
                 ): Boolean {
-                    val target = request?.url?.toString() ?: return false
+                    val targetUri = request?.url ?: return false
+                    val target = targetUri.toString()
+                    // Google blocks OAuth sign-in inside many embedded WebViews.
+                    // Hand top-level Google account sign-in pages to Android's
+                    // browser Custom Tab, where the user's existing browser
+                    // Google session/account chooser can be used.
+                    if (request.isForMainFrame && isGoogleAccountSignIn(targetUri)) {
+                        openGoogleSignIn(targetUri)
+                        return true
+                    }
                     when (target) {
                         "fox://bookmarks" -> { showSavedPages(false); return true }
                         "fox://history" -> { showSavedPages(true); return true }
@@ -351,6 +362,34 @@ class MainActivity : ComponentActivity() {
         refreshTabStrip()
         if (load) {
             if (initialUrl == homeUrl) loadHomePage() else webView.loadUrl(initialUrl)
+        }
+    }
+
+    private fun isGoogleAccountSignIn(uri: Uri): Boolean {
+        val host = uri.host?.lowercase() ?: return false
+        return host == "accounts.google.com" ||
+            host == "accounts.google.co.uk" ||
+            host == "accounts.google.com.ng"
+    }
+
+    private fun openGoogleSignIn(uri: Uri) {
+        try {
+            CustomTabsIntent.Builder()
+                .setShowTitle(true)
+                .build()
+                .launchUrl(this, uri)
+        } catch (_: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (_: Exception) {
+                Toast.makeText(this, "No browser is available for Google sign-in", Toast.LENGTH_LONG).show()
+            }
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Unable to open Google sign-in", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
