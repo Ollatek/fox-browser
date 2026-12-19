@@ -166,12 +166,9 @@ class MainActivity : ComponentActivity() {
 
         val restoredUrls = savedInstanceState?.getStringArrayList(STATE_TAB_URLS)
         if (!restoredUrls.isNullOrEmpty()) {
-            restoredUrls.forEach { createTab(it, load = false) }
+            restoredUrls.forEach { createTab(it) }
             val selected = savedInstanceState.getInt(STATE_ACTIVE_TAB, tabs.first().id)
             switchToTab(if (tabs.any { it.id == selected }) selected else tabs.first().id)
-            tabs.forEach { tab ->
-                if (tab.webView.url.isNullOrBlank()) tab.webView.loadUrl(homeUrl)
-            }
         } else {
             createTab(homeUrl)
         }
