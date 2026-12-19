@@ -682,7 +682,9 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
     private fun showBrowserMenu() {
         val options = arrayOf(
             "Reload page", "Save bookmark", "Bookmarks", "Browsing history",
-            "Downloads", "Share page", "Settings"
+            "Downloads", "Share page", "Settings", "Find in page",
+            "Desktop site", "Copy page link", "Restore closed tab",
+            "Clear browsing data"
         )
         AlertDialog.Builder(this)
             .setTitle("Fox Browser")
@@ -695,6 +697,11 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
                     4 -> showDownloads()
                     5 -> shareCurrentPage()
                     6 -> startActivity(Intent(this, SettingsActivity::class.java))
+                    7 -> showFindInPage()
+                    8 -> toggleDesktopSite()
+                    9 -> copyCurrentPageLink()
+                    10 -> restoreClosedTab()
+                    11 -> confirmClearBrowsingData()
                 }
             }
             .show()
