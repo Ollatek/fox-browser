@@ -1,6 +1,7 @@
 package com.ollatek.foxbrowser
 
 import android.app.AlertDialog
+import android.app.DownloadManager
 import android.app.role.RoleManager
 import android.content.Intent
 import android.graphics.Color
@@ -111,7 +112,7 @@ class SettingsActivity : ComponentActivity() {
             info("Languages", "The current Fox Browser interface is available in English. Additional translated interface languages are not yet included.")
         }
         row("↓", "Downloads", "Downloaded files", "Open Android's downloads list to manage saved files.") {
-            try { startActivity(Intent(Intent.ACTION_VIEW_DOWNLOADS)) }
+            try { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) }
             catch (_: Exception) { openSystemSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "Could not open Downloads.") }
         }
 
