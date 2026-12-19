@@ -15,6 +15,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 
@@ -95,9 +96,18 @@ class SettingsActivity : ComponentActivity() {
         row("⌨", "Autofill and passwords", "Android Autofill service", "Use a trusted password manager to fill sign-in forms.") { openAutofillSettings() }
 
         section("ADVANCED", "More control over your browsing experience")
-        row("▦", "Tabs and tab groups", "Tab management", "Manage open tabs from the browser tab switcher.") {
-            info("Tabs and tab groups", "Use the tab counter on the browser toolbar to view, switch and close tabs. Saved tab groups are not supported yet.")
+        row("▦", "Tabs and tab groups", "Tab management", "Manage open tabs, inactive tabs and tab group preferences.") {
+            info("Tabs and tab groups", "Tabs you have not used for 21 days are moved automatically into the Inactive tabs area in the tab switcher. You can restore them at any time. Tab groups and cross-device sync are not yet available.")
         }
+        row("◷", "Move inactive tabs", "After 21 days", "Automatically move tabs you have not used for 21 days into Inactive tabs.") {
+            info("Move inactive tabs", "Fox Browser automatically archives an open tab after it has not been selected for 21 days. Archived tabs appear in the Inactive tabs section of the tab switcher and can be restored.")
+        }
+        toggleRow(
+            "⇄",
+            "Automatically open tab groups from other devices",
+            "Save your preference for future Fox account tab sync.",
+            "auto_open_remote_tab_groups"
+        )
         row("♧", "Notifications", "Browser notifications", "Manage Fox Browser notification permission in Android.") { openAppNotifications() }
         row("◐", "Appearance", BrowserPrefs.theme(this), "Choose a light, dark or system theme.") {
             choose("Appearance", themes, BrowserPrefs.theme(this)) { BrowserPrefs.setTheme(this, it); render() }
@@ -189,6 +199,50 @@ class SettingsActivity : ComponentActivity() {
         item.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         item.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(0xFF9AA6B5.toInt()) })
         item.elevation = dp(1).toFloat(); item.setOnClickListener { action() }
+        contentView.addView(item, margins(bottom = 8))
+    }
+
+    private fun toggleRow(icon: String, title: String, description: String, key: String) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = surface(Color.WHITE, 15, 0xFFE5EAF0.toInt())
+        }
+        item.addView(TextView(this).apply {
+            text = icon
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(orange)
+            background = surface(0xFFFFF0E9.toInt(), 12)
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val labels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(11), 0, dp(8), 0)
+        }
+        labels.addView(TextView(this).apply {
+            text = title
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(ink)
+        })
+        labels.addView(TextView(this).apply {
+            text = description
+            textSize = 10f
+            setTextColor(muted)
+            setPadding(0, dp(4), 0, 0)
+        })
+        item.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val toggle = Switch(this).apply {
+            isChecked = getSharedPreferences("fox_browser_settings", MODE_PRIVATE).getBoolean(key, false)
+            setOnCheckedChangeListener { _, checked ->
+                getSharedPreferences("fox_browser_settings", MODE_PRIVATE).edit().putBoolean(key, checked).apply()
+                Toast.makeText(this@SettingsActivity,
+                    if (checked) "Preference enabled" else "Preference disabled",
+                    Toast.LENGTH_SHORT).show()
+            }
+        }
+        item.addView(toggle)
         contentView.addView(item, margins(bottom = 8))
     }
 
