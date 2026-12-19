@@ -700,6 +700,78 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
             .show()
     }
 
+    private fun showFindInPage() {
+        val webView = activeTab?.webView ?: return
+        val input = EditText(this).apply {
+            hint = "Find text on this page"
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Find in page")
+            .setView(input)
+            .setNegativeButton("Close") { _, _ -> webView.clearMatches() }
+            .setPositiveButton("Find") { _, _ ->
+                val query = input.text.toString().trim()
+                if (query.isNotEmpty()) webView.findAllAsync(query)
+            }
+            .show()
+    }
+
+    private fun toggleDesktopSite() {
+        val tab = activeTab ?: return
+        tab.desktopMode = !tab.desktopMode
+        tab.webView.settings.useWideViewPort = tab.desktopMode
+        tab.webView.settings.loadWithOverviewMode = tab.desktopMode
+        tab.webView.settings.userAgentString = if (tab.desktopMode) {
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        } else WebSettings.getDefaultUserAgent(this)
+        Toast.makeText(this, if (tab.desktopMode) "Desktop site enabled" else "Mobile site enabled", Toast.LENGTH_SHORT).show()
+        tab.webView.reload()
+    }
+
+    private fun copyCurrentPageLink() {
+        val url = activeTab?.webView?.url
+        if (url.isNullOrBlank()) {
+            Toast.makeText(this, "No page link to copy", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Page link", url))
+        Toast.makeText(this, "Page link copied", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun restoreClosedTab() {
+        val previous = recentlyClosedTabs.removeFirstOrNull()
+        if (previous == null) {
+            Toast.makeText(this, "No recently closed tabs", Toast.LENGTH_SHORT).show()
+            return
+        }
+        createTab(previous.first)
+    }
+
+    private fun confirmClearBrowsingData() {
+        val choices = arrayOf("Browsing history", "Cookies and site data", "Cached files")
+        val selected = BooleanArray(choices.size)
+        AlertDialog.Builder(this)
+            .setTitle("Clear browsing data")
+            .setMultiChoiceItems(choices, selected) { _, which, checked ->
+                selected[which] = checked
+            }
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Clear data") { _, _ ->
+                if (selected[0]) browserPrefs.edit().remove(KEY_HISTORY).apply()
+                if (selected[1]) {
+                    CookieManager.getInstance().removeAllCookies(null)
+                    CookieManager.getInstance().flush()
+                    WebStorage.getInstance().deleteAllData()
+                }
+                if (selected[2]) tabs.forEach { it.webView.clearCache(true) }
+                tabs.forEach { it.webView.clearHistory() }
+                Toast.makeText(this, "Selected browsing data cleared", Toast.LENGTH_SHORT).show()
+            }
+            .show()
+    }
+
     private fun makeButton(label: String, action: () -> Unit): Button =
         Button(this).apply {
             text = label
