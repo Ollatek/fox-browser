@@ -215,7 +215,7 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 settings.safeBrowsingEnabled = true
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-                WebView.enableSafeBrowsing(this@MainActivity, null)
+                WebView.startSafeBrowsing(this@MainActivity, null)
             }
 
             webViewClient = object : WebViewClient() {
