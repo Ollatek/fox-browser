@@ -512,18 +512,61 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
     }
 
 
+
     private fun addBookmark() {
         val webView = activeTab?.webView ?: return
-        val url = webView.url ?: return
-        val title = webView.title?.takeIf { it.isNotBlank() } ?: url
-        val items = readEntries(KEY_BOOKMARKS)
-        if ((0 until items.length()).any { index -> items.optJSONObject(index)?.optString("url") == url }) {
-            Toast.makeText(this, "Already bookmarked", Toast.LENGTH_SHORT).show()
+        val url = webView.url
+        if (url.isNullOrBlank() || url == homeUrl || url.startsWith("data:")) {
+            Toast.makeText(this, "Open a webpage before saving a bookmark", Toast.LENGTH_SHORT).show()
             return
         }
-        items.put(JSONObject().put("title", title).put("url", url))
-        browserPrefs.edit().putString(KEY_BOOKMARKS, items.toString()).apply()
-        Toast.makeText(this, "Bookmark saved", Toast.LENGTH_SHORT).show()
+        val entries = readEntries(KEY_BOOKMARKS)
+        if ((0 until entries.length()).any { entries.optJSONObject(it)?.optString("url") == url }) {
+            Toast.makeText(this, "This page is already bookmarked", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val pair = createFeatureDialog("Save bookmark", "Keep this page one tap away")
+        val dialog = pair.first
+        val body = pair.second
+        body.addView(TextView(this).apply {
+            text = "PAGE TITLE"
+            textSize = 10f
+            letterSpacing = 1.1f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF8492A4.toInt())
+            setPadding(dp(3), 0, 0, dp(7))
+        })
+        val titleInput = EditText(this).apply {
+            setText(webView.title?.takeIf { it.isNotBlank() } ?: url)
+            textSize = 14f
+            singleLine = true
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = featureSurface(Color.WHITE, 13, 0xFFE5EAF0.toInt())
+        }
+        body.addView(titleInput, featureMargins(dp(50), bottom = 15))
+        body.addView(TextView(this).apply {
+            text = "WEBSITE ADDRESS"
+            textSize = 10f
+            letterSpacing = 1.1f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF8492A4.toInt())
+            setPadding(dp(3), 0, 0, dp(7))
+        })
+        body.addView(TextView(this).apply {
+            text = url
+            textSize = 12f
+            setTextColor(0xFF52657C.toInt())
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = featureSurface(0xFFEDF1F6.toInt(), 13)
+        }, featureMargins(bottom = 20))
+        body.addView(featureActionButton("Save bookmark", true) {
+            val title = titleInput.text.toString().trim().ifBlank { url }
+            entries.put(JSONObject().put("title", title).put("url", url))
+            browserPrefs.edit().putString(KEY_BOOKMARKS, entries.toString()).apply()
+            dialog.dismiss()
+            Toast.makeText(this, "Bookmark saved", Toast.LENGTH_SHORT).show()
+        })
+        dialog.show()
     }
 
     private fun recordHistory(title: String, url: String) {
@@ -1256,172 +1299,47 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
         createTab(previous.first)
     }
 
+
     private fun confirmClearBrowsingData() {
-        val choices = arrayOf("Browsing history", "Cookies and site data", "Cached files")
-        val selected = BooleanArray(choices.size)
-        AlertDialog.Builder(this)
-            .setTitle("Clear browsing data")
-            .setMultiChoiceItems(choices, selected) { _, which, checked ->
-                selected[which] = checked
+        val pair = createFeatureDialog("Clear browsing data", "Choose what you want Fox Browser to remove")
+        val dialog = pair.first
+        val body = pair.second
+        val options = arrayOf("Browsing history", "Cookies and site data", "Cached files")
+        val descriptions = arrayOf(
+            "Remove the list of websites you have visited",
+            "Sign out of websites and remove stored site information",
+            "Clear temporary images and files stored by websites"
+        )
+        val checks = options.indices.map { index ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(13), dp(12), dp(13), dp(12))
+                background = featureSurface(Color.WHITE, 14, 0xFFE8EDF3.toInt())
             }
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Clear data") { _, _ ->
-                if (selected[0]) browserPrefs.edit().remove(KEY_HISTORY).apply()
-                if (selected[1]) {
-                    CookieManager.getInstance().removeAllCookies(null)
-                    CookieManager.getInstance().flush()
-                    WebStorage.getInstance().deleteAllData()
-                }
-                if (selected[2]) tabs.forEach { it.webView.clearCache(true) }
-                tabs.forEach { it.webView.clearHistory() }
-                Toast.makeText(this, "Selected browsing data cleared", Toast.LENGTH_SHORT).show()
+            val check = android.widget.CheckBox(this).apply { isChecked = index == 0; buttonTintList = android.content.res.ColorStateList.valueOf(0xFFE5683D.toInt()) }
+            row.addView(check)
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
+            labels.addView(TextView(this).apply { text = options[index]; textSize = 13f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xFF1D2D42.toInt()) })
+            labels.addView(TextView(this).apply { text = descriptions[index]; textSize = 10f; setTextColor(0xFF8794A5.toInt()); setPadding(0, dp(4), 0, 0) })
+            row.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.setOnClickListener { check.isChecked = !check.isChecked }
+            body.addView(row, featureMargins(bottom = 8))
+            check
+        }
+        body.addView(featureActionButton("Clear selected data", true) {
+            if (checks[0].isChecked) browserPrefs.edit().remove(KEY_HISTORY).apply()
+            if (checks[1].isChecked) {
+                CookieManager.getInstance().removeAllCookies(null)
+                CookieManager.getInstance().flush()
+                WebStorage.getInstance().deleteAllData()
             }
-            .show()
-    }
-
-
-    private fun featureSurface(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) =
-        android.graphics.drawable.GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(radius).toFloat()
-            if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
-        }
-
-    private fun featureMargins(height: Int = ViewGroup.LayoutParams.WRAP_CONTENT, top: Int = 0, bottom: Int = 0) =
-        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height).apply {
-            if (top > 0) topMargin = dp(top)
-            if (bottom > 0) bottomMargin = dp(bottom)
-        }
-
-    private fun createFeatureDialog(title: String, subtitle: String): Pair<AlertDialog, LinearLayout> {
-        val outer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(18))
-            background = featureSurface(0xFFF5F7FA.toInt(), 25)
-        }
-        outer.addView(View(this).apply { background = featureSurface(0xFFD4DCE6.toInt(), 3) },
-            LinearLayout.LayoutParams(dp(42), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(14) })
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        labels.addView(TextView(this).apply {
-            text = title
-            textSize = 20f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(0xFF17263B.toInt())
-        })
-        labels.addView(TextView(this).apply {
-            text = subtitle
-            textSize = 11f
-            setTextColor(0xFF8391A3.toInt())
-            setPadding(0, dp(4), 0, 0)
-        })
-        header.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(TextView(this).apply {
-            text = "×"
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF66768B.toInt())
-            background = featureSurface(Color.WHITE, 18)
-            setOnClickListener { featureDialogRef?.dismiss() }
-        }, LinearLayout.LayoutParams(dp(38), dp(38)))
-        outer.addView(header, featureMargins(bottom = 16))
-        val scroll = android.widget.ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER }
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(body)
-        outer.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val dialog = AlertDialog.Builder(this).setView(outer).create()
-        featureDialogRef = dialog
-        dialog.setOnDismissListener { if (featureDialogRef === dialog) featureDialogRef = null }
-        dialog.setOnShowListener {
-            dialog.window?.apply {
-                setBackgroundDrawableResource(android.R.color.transparent)
-                setDimAmount(0.48f)
-                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.82f).toInt())
-                setGravity(Gravity.BOTTOM)
-            }
-        }
-        return dialog to body
-    }
-
-    private var featureDialogRef: AlertDialog? = null
-
-    private fun featureRow(icon: String, title: String, subtitle: String, action: () -> Unit): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(11), dp(12), dp(11))
-            background = featureSurface(Color.WHITE, 15, 0xFFE8EDF3.toInt())
-        }
-        row.addView(TextView(this).apply {
-            text = icon
-            textSize = 21f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFE5683D.toInt())
-            background = featureSurface(0xFFFFF0E9.toInt(), 12)
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
-        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(11), 0, 0, 0) }
-        labels.addView(TextView(this).apply {
-            text = title
-            textSize = 13f
-            maxLines = 2
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(0xFF1D2D42.toInt())
-        })
-        labels.addView(TextView(this).apply {
-            text = subtitle
-            textSize = 10f
-            maxLines = 1
-            setTextColor(0xFF8794A5.toInt())
-            setPadding(0, dp(4), 0, 0)
-        })
-        row.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(0xFF9AA6B5.toInt()) })
-        row.setOnClickListener { action() }
-        return row
-    }
-
-    private fun featureEmptyState(title: String, message: String): View {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(20), dp(34), dp(20), dp(34))
-            background = featureSurface(Color.WHITE, 18, 0xFFE8EDF3.toInt())
-        }
-        box.addView(TextView(this).apply {
-            text = "◌"
-            textSize = 36f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFE5683D.toInt())
-        })
-        box.addView(TextView(this).apply {
-            text = title
-            textSize = 15f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(0xFF1D2D42.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(5))
-        })
-        box.addView(TextView(this).apply {
-            text = message
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF8794A5.toInt())
-        })
-        return box
-    }
-
-    private fun featureActionButton(label: String, primary: Boolean, action: () -> Unit): TextView {
-        return TextView(this).apply {
-            text = label
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(if (primary) Color.WHITE else 0xFF56677D.toInt())
-            background = featureSurface(if (primary) 0xFFE5683D.toInt() else Color.WHITE, 13,
-                if (primary) Color.TRANSPARENT else 0xFFE3E9F0.toInt())
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            setOnClickListener { action() }
-        }
+            if (checks[2].isChecked) tabs.forEach { it.webView.clearCache(true) }
+            tabs.forEach { it.webView.clearHistory() }
+            dialog.dismiss()
+            Toast.makeText(this, "Selected browsing data cleared", Toast.LENGTH_SHORT).show()
+        }, featureMargins(top = 12))
+        dialog.show()
     }
 
     private fun makeButton(label: String, action: () -> Unit): Button =
