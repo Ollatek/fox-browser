@@ -426,14 +426,14 @@ class MainActivity : ComponentActivity() {
         meter.animate().alpha(1f).setStartDelay(650L).setDuration(350L).start()
         splashHandler.post(splashProgressTicker)
         // Do not keep the user on the splash if a restored website is slow.
-        splashHandler.postDelayed({ completeSplashWhenReady() }, 6500L)
+        splashHandler.postDelayed({ completeSplashWhenReady() }, 12000L)
     }
 
     private fun completeSplashWhenReady() {
         if (splashOverlay == null || splashPageReady) return
         splashPageReady = true
         splashHandler.removeCallbacks(splashProgressTicker)
-        val minimumDisplayTime = 1250L
+        val minimumDisplayTime = 2800L
         val remaining = (minimumDisplayTime - (System.currentTimeMillis() - splashStartedAt)).coerceAtLeast(0L)
         splashHandler.postDelayed({
             val overlay = splashOverlay ?: return@postDelayed
@@ -621,7 +621,8 @@ class MainActivity : ComponentActivity() {
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    completeSplashWhenReady()
+                    // Ignore the initial about:blank completion; wait for a real page.
+                    if (!url.isNullOrBlank() && url != "about:blank") completeSplashWhenReady()
                     updateTabLabelFor(view)
                     val request = pendingNewsReader
                     // The publisher may redirect the article URL (for example, to a
@@ -668,7 +669,15 @@ class MainActivity : ComponentActivity() {
         switchToTab(tab.id)
         refreshTabStrip()
         if (load) {
-            if (initialUrl == homeUrl) loadHomePage() else webView.loadUrl(initialUrl)
+            // Attach and lay out the WebView before loading its first document.
+            webView.post {
+                if (tabs.any { it.webView === webView }) {
+                    if (initialUrl == homeUrl) {
+                        if (activeTab?.webView === webView) loadHomePage()
+                        else webView.loadDataWithBaseURL(homeUrl, homePageHtml(), "text/html", "UTF-8", null)
+                    } else webView.loadUrl(initialUrl)
+                }
+            }
         }
     }
 
