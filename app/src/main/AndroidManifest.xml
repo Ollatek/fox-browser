@@ -25,6 +25,7 @@
             </intent-filter>
         </receiver>
         <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".PrivacySecurityActivity" android:exported="false" />
         <activity android:name=".FoxAccountActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
