@@ -122,10 +122,13 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val brandMark = TextView(this).apply {
-            text = "🦊"
-            textSize = 22f
-            setPadding(0, 0, dp(8), 0)
+        val brandMark = ImageView(this).apply {
+            setImageResource(R.drawable.fox_browser_exact)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                rightMargin = dp(8)
+            }
+            contentDescription = "Fox Browser logo"
         }
         val brandText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
