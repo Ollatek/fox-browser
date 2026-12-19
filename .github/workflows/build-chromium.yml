@@ -1,0 +1,47 @@
+name: Build Chromium Android baseline
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_system_dependencies:
+        description: Skip apt dependency installation on an already-provisioned persistent runner
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  chromium-arm64:
+    name: Build upstream Chromium arm64 APK
+    # Requires an administrator-provisioned persistent Ubuntu x86-64 runner.
+    # Do not change this to ubuntu-latest: hosted runners are not suitable for
+    # a complete Chromium checkout/build with its disk and cache requirements.
+    runs-on: [self-hosted, linux, x64, chromium]
+    timeout-minutes: 1440
+    steps:
+      - name: Check out Fox migration scripts
+        uses: actions/checkout@v4
+
+      - name: Check host capacity
+        run: |
+          uname -a
+          df -h "$HOME"
+          free -h
+          test "$(uname -m)" = "x86_64"
+          AVAILABLE_GB="$(df -BG "$HOME" | awk 'NR==2 {gsub(/G/,"",$4); print $4}')"
+          test "${AVAILABLE_GB:-0}" -ge 100
+
+      - name: Build Chromium public Android APK
+        env:
+          SKIP_SYSTEM_DEPS: ${{ inputs.skip_system_dependencies && '1' || '0' }}
+        run: bash scripts/build-chromium-android.sh
+
+      - name: Upload upstream baseline APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fox-chromium-upstream-baseline-arm64
+          path: artifacts/fox-chromium-baseline-arm64.apk
+          if-no-files-found: error
+          retention-days: 7
