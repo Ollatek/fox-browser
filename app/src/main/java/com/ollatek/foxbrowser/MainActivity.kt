@@ -17,6 +17,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Build
 import android.view.Gravity
 import android.view.View
@@ -68,7 +70,14 @@ class MainActivity : ComponentActivity() {
     private val browserPrefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
     private val newsExecutor = Executors.newSingleThreadExecutor()
     private val syncExecutor = Executors.newSingleThreadExecutor()
-    private var initialCloudSyncStarted = false
+    private val syncHandler = Handler(Looper.getMainLooper())
+    @Volatile private var cloudSyncInProgress = false
+    private val cloudSyncPoll = object : Runnable {
+        override fun run() {
+            syncRemoteTabGroups()
+            syncHandler.postDelayed(this, 30_000L)
+        }
+    }
     private val supabaseUrl = "https://yhqlbdpgdadapdqvcohp.supabase.co"
     private val supabasePublishableKey = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_hYyCq"
     private data class NewsReaderRequest(val url: String, val title: String, val source: String, val published: String, val image: String)
@@ -1456,10 +1465,17 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
 
     override fun onResume() {
         super.onResume()
-        if (initialCloudSyncStarted) return
-        initialCloudSyncStarted = true
         val settings = getSharedPreferences("fox_browser_settings", MODE_PRIVATE)
-        if (!settings.getBoolean("auto_open_remote_tab_groups", false)) return
+        if (settings.getBoolean("auto_open_remote_tab_groups", false)) {
+            syncHandler.removeCallbacks(cloudSyncPoll)
+            syncRemoteTabGroups()
+            syncHandler.postDelayed(cloudSyncPoll, 30_000L)
+        }
+    }
+
+    private fun syncRemoteTabGroups() {
+        if (cloudSyncInProgress || isFinishing || isDestroyed) return
+        cloudSyncInProgress = true
         syncExecutor.execute {
             try {
                 val groups = FoxCloudSync.listGroups(this)
@@ -1482,8 +1498,16 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
                         this, e.message ?: "Fox cloud sync could not run", Toast.LENGTH_LONG
                     ).show()
                 }
+            } finally {
+                cloudSyncInProgress = false
             }
         }
+    }
+
+    override fun onPause() {
+        syncHandler.removeCallbacks(cloudSyncPoll)
+        persistOpenTabs()
+        super.onPause()
     }
 
     private fun showBrowserMenu() {
@@ -1989,11 +2013,6 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
-
-    override fun onPause() {
-        persistOpenTabs()
-        super.onPause()
-    }
 
     override fun onSaveInstanceState(outState: Bundle) {
         persistOpenTabs()
