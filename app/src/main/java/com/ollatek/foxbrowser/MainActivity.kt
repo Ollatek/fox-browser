@@ -215,23 +215,28 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setBackgroundColor(Color.rgb(235, 239, 245))
         }
-        val tabScroller = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            addView(tabStrip)
-        }
         val tabHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(7), dp(16), dp(7))
             setBackgroundColor(Color.rgb(235, 239, 245))
-            addView(tabScroller, LinearLayout.LayoutParams(0, dp(52), 1f))
             addView(TextView(this@MainActivity).apply {
-                text = "+ New"
+                text = "▦  1 open tab"
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(0xFF26364B.toInt())
+                gravity = Gravity.CENTER_VERTICAL
+                setOnClickListener { showTabSwitcher() }
+                tag = "fox_tab_overview_label"
+            }, LinearLayout.LayoutParams(0, dp(38), 1f))
+            addView(TextView(this@MainActivity).apply {
+                text = "＋ New tab"
                 textSize = 12f
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 setTextColor(0xFFCB542F.toInt())
                 gravity = Gravity.CENTER
-                setPadding(dp(12), 0, dp(14), 0)
+                setPadding(dp(14), 0, dp(14), 0)
+                background = rounded(Color.WHITE, 12)
                 setOnClickListener { createTab() }
             })
         }
@@ -487,17 +492,26 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
 
     private fun switchToTab(tabId: Int) {
         val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        val previousIndex = tabs.indexOfFirst { it.id == activeTabId }
+        val nextIndex = tabs.indexOf(tab)
+        val direction = if (nextIndex >= previousIndex) 1f else -1f
+        val oldView = activeTab?.webView
         activeTabId = tabId
         (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
+        pageContainer.animate().cancel()
+        pageContainer.alpha = 0.82f
+        pageContainer.translationX = dp(24).toFloat() * direction
         pageContainer.removeAllViews()
         pageContainer.addView(tab.webView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
+        pageContainer.animate().alpha(1f).translationX(0f).setDuration(190).start()
         addressBar.setText(if (tab.webView.url == homeUrl) "" else tab.webView.url.orEmpty())
         pageTitle.text = if (tab.webView.url == homeUrl) "Fox Home" else (tab.webView.title ?: tab.title)
         progressBar.visibility = View.GONE
         refreshTabStrip()
+        updateTabOverviewLabel()
     }
 
     private fun closeTab(tabId: Int) {
@@ -802,16 +816,122 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
             createTab()
             return
         }
-        val labels = tabs.mapIndexed { index, tab ->
-            (if (tab.id == activeTabId) "✓  " else "") +
-                (index + 1).toString() + ". " + tab.title.take(28)
-        }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Open tabs · ${tabs.size}")
-            .setItems(labels) { _, which -> switchToTab(tabs[which].id) }
+        val scroll = android.widget.ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(239, 243, 248))
+            isFillViewport = true
+        }
+        val grid = android.widget.GridLayout(this).apply {
+            columnCount = 2
+            setPadding(dp(10), dp(10), dp(10), dp(20))
+            useDefaultMargins = false
+        }
+        tabs.toList().forEachIndexed { index, tab ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.WHITE)
+                    cornerRadius = dp(15).toFloat()
+                    setStroke(dp(1), if (tab.id == activeTabId) 0xFFF06A43.toInt() else 0xFFE1E7EF.toInt())
+                }
+                elevation = dp(2).toFloat()
+            }
+            val cardTop = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            cardTop.addView(TextView(this).apply {
+                text = (index + 1).toString()
+                textSize = 11f
+                setTextColor(0xFF77869A.toInt())
+            }, LinearLayout.LayoutParams(0, dp(28), 1f))
+            cardTop.addView(TextView(this).apply {
+                text = "×"
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(0xFF68778A.toInt())
+                setOnClickListener {
+                    closeTab(tab.id)
+                    if (tabs.isEmpty()) createTab()
+                    dialogRefreshTabCards()
+                }
+            }, LinearLayout.LayoutParams(dp(30), dp(30)))
+            card.addView(cardTop)
+            val preview = android.widget.ImageView(this).apply {
+                scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(0xFFE8EDF3.toInt())
+                contentDescription = "Preview of ${tab.title}"
+                val source = tab.webView
+                if (source.width > 0 && source.height > 0) {
+                    try {
+                        val bitmap = android.graphics.Bitmap.createBitmap(
+                            360, 220, android.graphics.Bitmap.Config.RGB_565
+                        )
+                        val canvas = android.graphics.Canvas(bitmap)
+                        canvas.scale(360f / source.width, 220f / source.height)
+                        source.draw(canvas)
+                        setImageBitmap(bitmap)
+                    } catch (_: Exception) { }
+                }
+            }
+            card.addView(preview, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(112)
+            ))
+            card.addView(TextView(this).apply {
+                text = tab.title.ifBlank { "New tab" }
+                textSize = 13f
+                setTextColor(0xFF1B2A3E.toInt())
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                maxLines = 2
+                setPadding(dp(2), dp(9), dp(2), dp(3))
+            })
+            card.addView(TextView(this).apply {
+                text = tab.webView.url?.take(34) ?: "New tab"
+                textSize = 10f
+                setTextColor(0xFF8290A2.toInt())
+                maxLines = 1
+                setPadding(dp(2), 0, dp(2), dp(5))
+            })
+            card.setOnClickListener {
+                switchToTab(tab.id)
+                tabOverviewDialog?.dismiss()
+            }
+            val params = android.widget.GridLayout.LayoutParams().apply {
+                width = 0
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                columnSpec = android.widget.GridLayout.spec(index % 2, 1f)
+                setMargins(dp(5), dp(5), dp(5), dp(5))
+            }
+            grid.addView(card, params)
+        }
+        scroll.addView(grid)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Your tabs  ·  ${tabs.size}")
+            .setView(scroll)
             .setPositiveButton("＋ New tab") { _, _ -> createTab() }
-            .setNegativeButton("Close", null)
-            .show()
+            .setNegativeButton("Done", null)
+            .create()
+        tabOverviewDialog = dialog
+        dialog.setOnDismissListener { tabOverviewDialog = null }
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.96f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.78f).toInt()
+        )
+    }
+
+    private var tabOverviewDialog: AlertDialog? = null
+
+    private fun dialogRefreshTabCards() {
+        tabOverviewDialog?.dismiss()
+        showTabSwitcher()
+    }
+
+    private fun updateTabOverviewLabel() {
+        if (!::tabStrip.isInitialized) return
+        val root = tabStrip.parent
+        val label = (root as? ViewGroup)?.findViewWithTag<TextView>("fox_tab_overview_label")
+        label?.text = "▦  ${tabs.size} open tab${if (tabs.size == 1) "" else "s"}"
     }
 
     private fun showBrowserMenu() {
