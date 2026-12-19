@@ -1,14 +1,17 @@
 package com.ollatek.foxbrowser
 
 import android.content.Context
-import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 internal object FoxCloudSync {
+    private fun now(): String = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
     private const val BASE = "https://yhqlbdpgdadapdqvcohp.supabase.co"
     private const val API_KEY = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_h1YyCq"
     private const val PREFS = "fox_cloud_sync"
@@ -71,12 +74,12 @@ internal object FoxCloudSync {
             .put("id", device).put("user_id", s.userId)
             .put("device_name", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL)
             .put("platform", "android")
-            .put("last_seen_at", java.time.Instant.now().toString())
-            .put("updated_at", java.time.Instant.now().toString()))
+            .put("last_seen_at", now())
+            .put("updated_at", now()))
         request(context, "fox_devices?on_conflict=id", "POST", deviceRows)
 
         val groupId = UUID.randomUUID().toString()
-        val now = java.time.Instant.now().toString()
+        val now = now()
         val groupRows = JSONArray().put(JSONObject()
             .put("id", groupId).put("user_id", s.userId)
             .put("name", name.trim()).put("source_device_id", device)
@@ -106,8 +109,8 @@ internal object FoxCloudSync {
             .put("user_id", session(context).userId)
             .put("device_name", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL)
             .put("platform", "android")
-            .put("last_seen_at", java.time.Instant.now().toString())
-            .put("updated_at", java.time.Instant.now().toString())))
+            .put("last_seen_at", now())
+            .put("updated_at", now())))
         val raw = request(context, "fox_tab_groups?select=id,name,source_device_id,updated_at&deleted_at=is.null&order=updated_at.desc")
         val data = JSONArray(raw)
         return (0 until data.length()).mapNotNull { i ->
