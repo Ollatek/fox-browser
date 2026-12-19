@@ -15,6 +15,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".TabsAndGroupsActivity" android:exported="false" />
+        <activity android:name=".FoxTabGroupsActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
