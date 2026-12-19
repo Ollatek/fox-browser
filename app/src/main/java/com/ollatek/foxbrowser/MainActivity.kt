@@ -36,6 +36,8 @@ import android.webkit.WebStorage
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.graphics.BitmapFactory
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -66,6 +68,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var tabStrip: LinearLayout
     private lateinit var tabOverviewLabel: TextView
     private lateinit var pageContainer: LinearLayout
+    private lateinit var accountAvatar: ImageView
+    private lateinit var accountLabel: TextView
     private val homeUrl = "https://fox.browser/home"
     private val browserPrefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
     private val newsExecutor = Executors.newSingleThreadExecutor()
@@ -150,6 +154,45 @@ class MainActivity : ComponentActivity() {
         brandRow.addView(brandText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         brandRow.addView(menuTop)
         topArea.addView(brandRow)
+
+        // Signed-in account shortcut, shown in the browser's top home/header area.
+        val accountRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(9), dp(7), dp(12), dp(7))
+            background = rounded(navySoft, 18)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { startActivity(Intent(this@MainActivity, FoxAccountActivity::class.java)) }
+        }
+        accountAvatar = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0xFFF56937.toInt())
+            }
+            clipToOutline = true
+            setImageResource(android.R.drawable.sym_def_app_icon)
+            contentDescription = "Fox account profile photo"
+        }
+        accountRow.addView(accountAvatar, LinearLayout.LayoutParams(dp(34), dp(34)))
+        accountLabel = TextView(this).apply {
+            text = "Sign in to Fox"
+            textSize = 12f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), 0, 0, 0)
+            maxLines = 1
+        }
+        accountRow.addView(accountLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        accountRow.addView(TextView(this).apply {
+            text = "›"
+            textSize = 22f
+            setTextColor(0xFFB7C4D5.toInt())
+        })
+        topArea.addView(accountRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(8)
+        })
 
         // Keep the address field as an internal controller; the visible search
         // experience is provided by the Fox homepage, avoiding a duplicate bar.
@@ -1465,11 +1508,42 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
 
     override fun onResume() {
         super.onResume()
+        refreshAccountHeader()
         val settings = getSharedPreferences("fox_browser_settings", MODE_PRIVATE)
         if (settings.getBoolean("auto_open_remote_tab_groups", false)) {
             syncHandler.removeCallbacks(cloudSyncPoll)
             syncRemoteTabGroups()
             syncHandler.postDelayed(cloudSyncPoll, 30_000L)
+        }
+    }
+
+    private fun refreshAccountHeader() {
+        if (!::accountAvatar.isInitialized || isFinishing || isDestroyed) return
+        val session = Vault(this).read()
+        val userId = session?.optString("user_id").orEmpty()
+        if (userId.isBlank()) {
+            accountLabel.text = "Sign in to Fox"
+            accountAvatar.setImageResource(android.R.drawable.sym_def_app_icon)
+            return
+        }
+        val metadata = session?.optJSONObject("user_metadata") ?: JSONObject()
+        val displayName = metadata.optString("full_name",
+            metadata.optString("name", metadata.optString("display_name", "My Fox account")))
+        accountLabel.text = displayName.ifBlank { session?.optString("email").orEmpty().ifBlank { "My Fox account" } }
+        val avatarUrl = metadata.optString("avatar_url", metadata.optString("picture", ""))
+        if (avatarUrl.startsWith("https://")) {
+            newsExecutor.execute {
+                try {
+                    val connection = URL(avatarUrl).openConnection() as HttpURLConnection
+                    connection.connectTimeout = 10000
+                    connection.readTimeout = 10000
+                    val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                    connection.disconnect()
+                    if (bitmap != null && !isFinishing && !isDestroyed) {
+                        runOnUiThread { accountAvatar.setImageBitmap(bitmap) }
+                    }
+                } catch (_: Exception) { }
+            }
         }
     }
 
