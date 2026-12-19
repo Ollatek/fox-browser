@@ -128,37 +128,23 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.WHITE)
         }
 
-        val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(3), dp(4), dp(3))
-            setBackgroundColor(Color.rgb(245, 246, 249))
-        }
-        val navigationRow = LinearLayout(this).apply {
+        val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setBackgroundColor(Color.WHITE)
+            elevation = dp(10).toFloat()
         }
-        navigationRow.addView(makeButton("‹") {
+        bottomBar.addView(makeBottomButton("‹", "Back") {
             activeTab?.webView?.let { if (it.canGoBack()) it.goBack() }
         })
-        navigationRow.addView(makeButton("›") {
+        bottomBar.addView(makeBottomButton("›", "Forward") {
             activeTab?.webView?.let { if (it.canGoForward()) it.goForward() }
         })
-        navigationRow.addView(makeButton("↻") { activeTab?.webView?.reload() })
-        navigationRow.addView(makeButton("Home") { loadHomePage() })
-        navigationRow.addView(makeButton("Share") { shareCurrentPage() })
+        bottomBar.addView(makeBottomButton("⌂", "Home") { loadHomePage() })
+        bottomBar.addView(makeBottomButton("▢", "Tabs") { createTab() })
+        bottomBar.addView(makeBottomButton("⋮", "Menu") { showBrowserMenu() })
 
-        val libraryRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        libraryRow.addView(makeButton("★ Save") { addBookmark() })
-        libraryRow.addView(makeButton("Bookmarks") { showSavedPages(false) })
-        libraryRow.addView(makeButton("History") { showSavedPages(true) })
-        toolbar.addView(navigationRow)
-        toolbar.addView(libraryRow)
-
-        libraryRow.addView(makeButton("Downloads") { showDownloads() })
         root.addView(header)
         root.addView(tabHeader)
         root.addView(progressBar, LinearLayout.LayoutParams(
@@ -168,11 +154,15 @@ class MainActivity : ComponentActivity() {
         root.addView(pageContainer, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        val toolbarScroller = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(toolbar)
+        root.addView(bottomBar, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(62)
+        ))
+        window.statusBarColor = Color.rgb(22, 25, 35)
+        window.navigationBarColor = Color.rgb(22, 25, 35)
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+            insets
         }
-        root.addView(toolbarScroller)
         setContentView(root)
 
         addressBar.setOnEditorActionListener { _, actionId, _ ->
@@ -624,6 +614,52 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
             putExtra(Intent.EXTRA_TEXT, url)
         }
         startActivity(Intent.createChooser(sendIntent, "Share page"))
+    }
+
+    private fun makeBottomButton(symbol: String, label: String, action: () -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(3))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(12).toFloat()
+            }
+            addView(TextView(this@MainActivity).apply {
+                text = symbol
+                textSize = 23f
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(35, 49, 69))
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = label
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(100, 112, 128))
+            })
+            setOnClickListener { action() }
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        }
+    }
+
+    private fun showBrowserMenu() {
+        val options = arrayOf(
+            "Reload page", "Save bookmark", "Bookmarks", "Browsing history",
+            "Downloads", "Share page"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Fox Browser")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> activeTab?.webView?.reload()
+                    1 -> addBookmark()
+                    2 -> showSavedPages(false)
+                    3 -> showSavedPages(true)
+                    4 -> showDownloads()
+                    5 -> shareCurrentPage()
+                }
+            }
+            .show()
     }
 
     private fun makeButton(label: String, action: () -> Unit): Button =
