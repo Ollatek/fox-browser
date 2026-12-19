@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity() {
     private val homeUrl = "https://fox.browser/home"
     private val browserPrefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
     private val newsExecutor = Executors.newSingleThreadExecutor()
+    private data class NewsReaderRequest(val url: String, val title: String, val source: String, val published: String, val image: String)
+    private var pendingNewsReader: NewsReaderRequest? = null
 
     private val activeTab: BrowserTab?
         get() = tabs.firstOrNull { it.id == activeTabId }
@@ -308,16 +310,15 @@ class MainActivity : ComponentActivity() {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     updateTabLabelFor(view)
+                    val request = pendingNewsReader
+                    if (request != null && url == request.url && view != null) {
+                        pendingNewsReader = null
+                        if (activeTab?.webView === view) { pageTitle.text = "Fox News Reader"; renderNewsReader(view, request) }
+                        return
+                    }
                     if (activeTab?.webView === view) {
-                        if (url == homeUrl) {
-                            addressBar.setText("")
-                            pageTitle.text = "Fox Home"
-                            fetchGlobalNews(view)
-                        } else {
-                            url?.let { addressBar.setText(it) }
-                            pageTitle.text = view?.title ?: "Page loaded"
-                            recordHistory(view?.title.orEmpty(), url.orEmpty())
-                        }
+                        if (url == homeUrl) { addressBar.setText(""); pageTitle.text = "Fox Home"; fetchGlobalNews(view) }
+                        else { url?.let { addressBar.setText(it) }; pageTitle.text = view?.title ?: "Page loaded"; recordHistory(view?.title.orEmpty(), url.orEmpty()) }
                     }
                 }
             }
@@ -434,7 +435,7 @@ function renderFoxNews(items){
  if(!items||!items.length){el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return;}
  el.innerHTML='';
  items.slice(0,12).forEach(item=>{
-  const card=document.createElement('a');card.className='news-card';card.href=item.url;card.target='_self';
+  const card=document.createElement('a');card.className='news-card';card.href='#';card.addEventListener('click',event=>{event.preventDefault();if(window.FoxNews)window.FoxNews.openArticle(item.url||'',item.title||'',item.source||'World News',item.published||'',item.image||'');});
   const imageWrap=document.createElement('div');imageWrap.className='news-image-wrap';
   if(item.image){
    const img=document.createElement('img');img.className='news-image';img.src=item.image;img.alt=item.title||'News photograph';img.loading='lazy';img.referrerPolicy='no-referrer';
@@ -454,10 +455,43 @@ function renderFoxNews(items){
 
 
     private inner class NewsBridge(private val target: WebView) {
-        @JavascriptInterface
-        fun refresh() {
-            runOnUiThread { fetchGlobalNews(target) }
+        @JavascriptInterface fun refresh() { runOnUiThread { fetchGlobalNews(target) } }
+        @JavascriptInterface fun openArticle(url: String, title: String, source: String, published: String, image: String) {
+            runOnUiThread {
+                if (!url.startsWith("https://")) Toast.makeText(this@MainActivity, "Article link unavailable", Toast.LENGTH_SHORT).show()
+                else { pendingNewsReader = NewsReaderRequest(url, title, source, published, image); target.loadUrl(url) }
+            }
         }
+    }
+
+    private fun renderNewsReader(view: WebView, request: NewsReaderRequest) {
+        val script = """
+        (function(){
+          const root=document.querySelector('[itemprop="articleBody"],article,main')||document.body;
+          const title=document.querySelector('meta[property="og:title"]')?.content||document.title||__TITLE__;
+          const desc=document.querySelector('meta[name="description"],meta[property="og:description"]')?.content||'';
+          const blocks=[],images=[],seen=new Set();
+          const addImage=img=>{let src=img.currentSrc||img.getAttribute('data-src')||img.getAttribute('data-lazy-src')||img.getAttribute('data-original')||img.getAttribute('src')||'';if(!src&&img.srcset)src=img.srcset.split(',')[0].trim().split(' ')[0];try{src=new URL(src,location.href).href}catch(e){return}if(!src.startsWith('https://')||/\.svg|pixel|tracking/i.test(src)||seen.has(src))return;seen.add(src);images.push(src);return src};
+          root.querySelectorAll('h2,h3,p,blockquote,figure').forEach(node=>{
+            const txt=(node.innerText||'').trim();
+            if(node.tagName==='FIGURE'){const img=node.querySelector('img');if(img){const src=addImage(img);if(src)blocks.push('<figure><img src="'+src+'"><figcaption>'+(node.querySelector('figcaption')?.innerText||'')+'</figcaption></figure>')}return}
+            if(txt.length>35){const tag=['H2','H3','BLOCKQUOTE'].includes(node.tagName)?node.tagName.toLowerCase():'p';blocks.push('<'+tag+'>'+txt.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</'+tag+'>');node.querySelectorAll('img').forEach(img=>{const src=addImage(img);if(src)blocks.push('<figure><img src="'+src+'"></figure>')})}
+          });
+          if(images.length===0)root.querySelectorAll('img').forEach(addImage);
+          const hero=__IMAGE__;if(hero.startsWith('https://')&&!seen.has(hero)){seen.add(hero);images.unshift(hero)}
+          const gallery=images.map(src=>'<figure><img loading="lazy" src="'+src+'"><figcaption>Article photograph</figcaption></figure>').join('');
+          const original=__URL__;
+          const css='*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#1b2b40;font-family:Georgia,serif}.top{background:linear-gradient(145deg,#101a2b,#203b5b);color:white;padding:22px 20px 25px}.brand{font:700 11px Arial;letter-spacing:2px;color:#f5a17e}.kicker{font:700 10px Arial;color:#e5683d;margin-top:24px}h1{font:700 27px/1.2 Arial;margin:10px 0 12px}.meta{font:12px Arial;color:#c5d2e0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.actions a,.actions button{border:0;border-radius:10px;padding:10px 12px;font:700 11px Arial;text-decoration:none;background:white;color:#1d3048}.actions a{background:#e5683d;color:white}.content{max-width:720px;margin:auto;padding:20px 18px 45px}.dek{font:16px/1.6 Arial;color:#62748a}.article{font-size:18px;line-height:1.78}.article p{margin:0 0 20px}.article h2,.article h3{font:700 20px/1.35 Arial;margin:28px 0 12px}figure{margin:22px 0}figure img{width:100%;height:auto;max-height:480px;object-fit:cover;border-radius:14px;background:#e2e8ef}figcaption{font:11px Arial;color:#8290a2;margin-top:7px}.gallery{border-top:1px solid #dfe6ee;margin-top:28px;padding-top:15px}.footer{font:11px Arial;color:#8795a6;margin-top:28px}body.large .article{font-size:21px}body.dark{background:#111b29;color:#e7edf5}body.dark .dek{color:#aab8c9}';
+          const safeBlocks=blocks.length?blocks.join(''):'<p>Fox could not extract the full text from this publisher. Use the original article link to continue reading.</p>';
+          document.open();document.write('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+css+'</style></head><body><header class="top"><div class="brand">FOX BROWSER · NEWS READER</div><div class="kicker">__SOURCE__</div><h1>'+title+'</h1><div class="meta">__PUBLISHED__</div><div class="actions"><a href="'+original+'">Open original story ↗</a><button onclick="document.body.classList.toggle(\'large\')">A+ Text</button><button onclick="document.body.classList.toggle(\'dark\')">Reading theme</button></div></header><main class="content">'+(desc?'<p class="dek">'+desc+'</p>':'')+'<article class="article">'+safeBlocks+'</article><section class="gallery"><h2>More images from this story</h2>'+gallery+'</section><div class="footer">Content and photographs belong to the original publisher. Some publishers may limit access.</div></main></body></html>');document.close();
+        })();
+        """.trimIndent()
+            .replace("__TITLE__", JSONObject.quote(request.title))
+            .replace("__IMAGE__", JSONObject.quote(request.image))
+            .replace("__URL__", JSONObject.quote(request.url))
+            .replace("__SOURCE__", request.source.uppercase().replace("<", "").replace(">", ""))
+            .replace("__PUBLISHED__", request.published.replace("<", "").replace(">", ""))
+        view.evaluateJavascript(script, null)
     }
 
     private fun fetchGlobalNews(target: WebView?) {
