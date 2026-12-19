@@ -1,27 +1,30 @@
 package com.ollatek.foxbrowser
 
 import android.app.AlertDialog
-import android.os.Bundle
+import android.app.role.RoleManager
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 
 class SettingsActivity : ComponentActivity() {
     private val engines = arrayOf("Google", "Bing", "DuckDuckGo", "Yahoo")
     private val themes = arrayOf("System", "Light", "Dark")
-    private val navy = 0xFF101A2B.toInt()
-    private val orange = 0xFFE5683D.toInt()
+    private val navy = 0xFF0D1727.toInt()
+    private val orange = 0xFFF56937.toInt()
     private val ink = 0xFF17263B.toInt()
     private val muted = 0xFF8290A2.toInt()
-    private val canvas = 0xFFF4F6F9.toInt()
+    private val canvas = 0xFFF3F6FA.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,204 +33,178 @@ class SettingsActivity : ComponentActivity() {
         render()
     }
 
+    private lateinit var contentView: LinearLayout
+
     private fun render() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(canvas)
-        }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(canvas) }
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(15), dp(18), dp(17))
-            setBackgroundColor(navy)
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(17), dp(13), dp(18), dp(16)); setBackgroundColor(navy)
         }
         header.addView(TextView(this).apply {
-            text = "‹"
-            textSize = 31f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            text = "‹"; textSize = 31f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
             setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(dp(42), dp(46)))
-        val headText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
-        headText.addView(TextView(this).apply {
-            text = "Settings"
-            textSize = 21f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
+        heading.addView(TextView(this).apply { text = "Settings"; textSize = 21f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+        heading.addView(TextView(this).apply {
+            text = "Make Fox Browser work your way"; textSize = 11f
+            setTextColor(0xFFAAB8CA.toInt()); setPadding(0, dp(3), 0, 0)
         })
-        headText.addView(TextView(this).apply {
-            text = "Make Fox Browser work your way"
-            textSize = 11f
-            setTextColor(0xFFAAB8CA.toInt())
-            setPadding(0, dp(3), 0, 0)
-        })
-        header.addView(headText)
-        root.addView(header)
+        header.addView(heading); root.addView(header)
 
         val scroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(18), dp(16), dp(30))
+        contentView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(17), dp(16), dp(30))
         }
         val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(17), dp(16), dp(17))
-            background = surface(0xFF1B2D46.toInt(), 18)
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16)); background = surface(0xFF192B43.toInt(), 19)
         }
         hero.addView(TextView(this).apply {
-            text = "🦊"
-            textSize = 32f
-            gravity = Gravity.CENTER
-            background = surface(0xFF304762.toInt(), 15)
-        }, LinearLayout.LayoutParams(dp(56), dp(56)))
-        val heroLabels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13), 0, 0, 0) }
-        heroLabels.addView(TextView(this).apply {
-            text = "Your Fox. Your rules."
-            textSize = 16f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            text = "🦊"; textSize = 31f; gravity = Gravity.CENTER; background = surface(0xFF304762.toInt(), 14)
+        }, LinearLayout.LayoutParams(dp(54), dp(54)))
+        val heroText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13), 0, 0, 0) }
+        heroText.addView(TextView(this).apply { text = "Your Fox. Your rules."; textSize = 16f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+        heroText.addView(TextView(this).apply {
+            text = "Privacy, safety and a browsing experience built around you."
+            textSize = 11f; setTextColor(0xFFB9C7D8.toInt()); setPadding(0, dp(5), 0, 0)
         })
-        heroLabels.addView(TextView(this).apply {
-            text = "Personalise search, appearance and your start page."
-            textSize = 11f
-            setTextColor(0xFFB9C7D8.toInt())
-            setPadding(0, dp(5), 0, 0)
-        })
-        hero.addView(heroLabels)
-        content.addView(hero, margins(bottom = 12))
+        hero.addView(heroText); contentView.addView(hero, margins(bottom = 8))
 
-        content.addView(section("BROWSING PREFERENCES", "Choose how you explore"))
-        content.addView(row("⌕", "Default search engine", BrowserPrefs.searchEngine(this),
-            "Choose the search provider used by Fox.", "Change") {
-            choose("Search engine", engines, BrowserPrefs.searchEngine(this)) {
-                BrowserPrefs.setSearchEngine(this, it)
-                render()
-            }
-        })
-        content.addView(row("◐", "Appearance", BrowserPrefs.theme(this),
-            "Use a light, dark or system appearance.", "Customise") {
-            choose("Appearance", themes, BrowserPrefs.theme(this)) {
-                BrowserPrefs.setTheme(this, it)
-                render()
-            }
-        })
+        section("YOU AND GOOGLE", "Your browser profile and Google-related services")
+        row("●", "Fox profile", "Not signed in", "Fox Browser does not currently have its own account system.") {
+            info("Fox profile", "You are using Fox Browser without a Fox account. Google accounts used on websites remain managed by those websites and Android.")
+        }
+        row("G", "Google services", "Search provider and web sign-in", "Review how Google services work in Fox Browser.") {
+            info("Google services", "Google is the default search provider when selected. Websites may offer their own Google sign-in. Fox Browser cannot read or display accounts signed into individual websites.")
+        }
 
-        content.addView(section("HOMEPAGE", "Choose what opens in a new tab"))
-        content.addView(row("⌂", "Start page", BrowserPrefs.homeMode(this),
-            "Use Fox Home or set your preferred website.", "Configure") {
-            choose("Start page", arrayOf("Fox Home", "Custom website"), BrowserPrefs.homeMode(this)) { mode ->
-                if (mode == "Fox Home") {
-                    BrowserPrefs.setHomepage(this, mode)
-                    render()
-                } else {
-                    val input = EditText(this).apply {
-                        hint = "https://example.com"
-                        setSingleLine(true)
-                        setText(BrowserPrefs.customHome(this@SettingsActivity))
-                        setPadding(dp(14), dp(12), dp(14), dp(12))
-                    }
-                    AlertDialog.Builder(this)
-                        .setTitle("Custom homepage")
-                        .setView(input)
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Save") { _, _ ->
-                            var url = input.text.toString().trim()
-                            if (url.isNotEmpty()) {
-                                if (!url.startsWith("https://") && !url.startsWith("http://")) url = "https://" + url
-                                BrowserPrefs.setHomepage(this, mode, url)
-                                render()
-                            } else Toast.makeText(this, "Enter a website address", Toast.LENGTH_SHORT).show()
-                        }.show()
-                }
-            }
-        })
+        section("BASICS", "The essentials for everyday browsing")
+        row("⌕", "Search engine", BrowserPrefs.searchEngine(this), "Choose the provider used when you search from the address bar.") {
+            choose("Search engine", engines, BrowserPrefs.searchEngine(this)) { BrowserPrefs.setSearchEngine(this, it); render() }
+        }
+        row("◈", "Privacy and security", "Cookies, tracking and browsing protection", "Review Fox Browser's current privacy protections.") {
+            info("Privacy and security", "Current protections include Safe Browsing where supported by Android WebView, blocking mixed-content loads, disabling file and content access for web pages, and disabling third-party cookies. Private browsing and per-site tracking controls are not yet available.")
+        }
+        row("✓", "Safety check", "Review browser security", "Check the security features currently enabled.") {
+            info("Safety check", "Fox Browser uses HTTPS where a website supports it, blocks mixed content, disables third-party cookies and restricts local file access. This is an overview, not an antivirus scan. Keep Android and Fox Browser updated.")
+        }
+        row("▣", "Default browser", "Choose Fox as your phone's browser", "Set or review the Android default browser app.") { requestDefaultBrowser() }
+        row("⌨", "Autofill and passwords", "Android Autofill service", "Use a trusted password manager to fill sign-in forms.") { openAutofillSettings() }
 
-        content.addView(section("ABOUT FOX", "Browser information"))
-        content.addView(row("🦊", "Fox Browser", "Version 1.5.2",
-            "Browse faster. Browse smarter. Browse freely.", "About") {
-            AlertDialog.Builder(this)
-                .setTitle("Fox Browser")
-                .setMessage("A modern mobile browser designed around speed, privacy and control.")
-                .setPositiveButton("OK", null)
-                .show()
-        })
-        scroll.addView(content)
-        root.addView(scroll)
-        setContentView(root)
+        section("ADVANCED", "More control over your browsing experience")
+        row("▦", "Tabs and tab groups", "Tab management", "Manage open tabs from the browser tab switcher.") {
+            info("Tabs and tab groups", "Use the tab counter on the browser toolbar to view, switch and close tabs. Saved tab groups are not supported yet.")
+        }
+        row("♧", "Notifications", "Browser notifications", "Manage Fox Browser notification permission in Android.") { openAppNotifications() }
+        row("◐", "Appearance", BrowserPrefs.theme(this), "Choose a light, dark or system theme.") {
+            choose("Appearance", themes, BrowserPrefs.theme(this)) { BrowserPrefs.setTheme(this, it); render() }
+        }
+        row("A", "Accessibility", "Android accessibility options", "Use system tools such as magnification, captions and screen readers.") {
+            openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS, "Accessibility settings are unavailable on this device.")
+        }
+        row("⚑", "Site settings", "Website permissions", "Review camera, microphone, location and other website access.") {
+            info("Site settings", "A per-website permissions dashboard is not yet implemented. Android app permissions can be reviewed in Fox Browser's App info. Until site permission controls are added, do not grant a website access unless you trust it.")
+        }
+        row("文", "Languages", "English", "Choose the browser language.") {
+            info("Languages", "The current Fox Browser interface is available in English. Additional translated interface languages are not yet included.")
+        }
+        row("↓", "Downloads", "Downloaded files", "Open Android's downloads list to manage saved files.") {
+            try { startActivity(Intent(Intent.ACTION_VIEW_DOWNLOADS)) }
+            catch (_: Exception) { openSystemSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "Could not open Downloads.") }
+        }
+
+        section("ABOUT", "Fox Browser information")
+        row("🦊", "About Fox Browser", versionLabel(), "Version, app information and browser details.") {
+            info("About Fox Browser", "Fox Browser\n${versionLabel()}\n\nA mobile browser designed around speed, privacy and control.")
+        }
+        scroll.addView(contentView); root.addView(scroll); setContentView(root)
     }
 
-    private fun section(title: String, subtitle: String) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(3), dp(19), dp(3), dp(9))
-        addView(TextView(this@SettingsActivity).apply {
-            text = title
-            textSize = 10f
-            letterSpacing = 1.2f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(0xFF6D7C90.toInt())
-        })
-        addView(TextView(this@SettingsActivity).apply {
-            text = subtitle
-            textSize = 11f
-            setTextColor(muted)
-            setPadding(0, dp(3), 0, 0)
+    private fun versionLabel(): String = try {
+        val info = if (Build.VERSION.SDK_INT >= 33)
+            packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
+        else @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, 0)
+        "Version ${info.versionName ?: "1.5.3"}"
+    } catch (_: Exception) { "Version 1.5.3" }
+
+    private fun requestDefaultBrowser() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val manager = getSystemService(RoleManager::class.java)
+            if (manager != null && manager.isRoleAvailable(RoleManager.ROLE_BROWSER)) {
+                if (manager.isRoleHeld(RoleManager.ROLE_BROWSER)) info("Default browser", "Fox Browser is currently selected as your default browser.")
+                else try { startActivity(manager.createRequestRoleIntent(RoleManager.ROLE_BROWSER)) }
+                catch (_: Exception) { info("Default browser", "Open Android Settings to choose Fox Browser as your default browser.") }
+                return
+            }
+        }
+        openSystemSettings(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, "Choose Fox Browser under the Browser app setting in Android.")
+    }
+
+    private fun openAutofillSettings() {
+        val actions = listOf("android.settings.REQUEST_SET_AUTOFILL_SERVICE", "android.settings.AUTOFILL_SETTINGS")
+        for (action in actions) try { startActivity(Intent(action)); return } catch (_: Exception) {}
+        info("Autofill and passwords", "Choose a trusted password manager in Android Settings > Passwords, passkeys and accounts. Fox Browser does not keep a separate unencrypted password store.")
+    }
+
+    private fun openAppNotifications() {
+        val intent = if (Build.VERSION.SDK_INT >= 26)
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        try { startActivity(intent) } catch (_: Exception) { info("Notifications", "Open Fox Browser App info in Android Settings to manage notifications.") }
+    }
+
+    private fun openSystemSettings(action: String, fallback: String) {
+        try { startActivity(Intent(action)) } catch (_: Exception) { info("Android settings", fallback) }
+    }
+
+    private fun section(title: String, subtitle: String) {
+        contentView.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(3), dp(19), dp(3), dp(9))
+            addView(TextView(this@SettingsActivity).apply {
+                text = title; textSize = 10f; letterSpacing = 1.25f
+                setTypeface(null, Typeface.BOLD); setTextColor(0xFF65758B.toInt())
+            })
+            addView(TextView(this@SettingsActivity).apply {
+                text = subtitle; textSize = 11f; setTextColor(muted); setPadding(0, dp(3), 0, 0)
+            })
         })
     }
 
-    private fun row(
-        icon: String, title: String, value: String, description: String,
-        actionLabel: String, action: () -> Unit
-    ) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(13), dp(13), dp(13), dp(13))
-        background = surface(Color.WHITE, 16, 0xFFE7ECF2.toInt())
-        val iconView = TextView(this@SettingsActivity).apply {
-            text = icon
-            textSize = 21f
-            gravity = Gravity.CENTER
-            setTextColor(orange)
+    private fun row(icon: String, title: String, value: String, description: String, action: () -> Unit) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12)); background = surface(Color.WHITE, 15, 0xFFE5EAF0.toInt())
+        }
+        item.addView(TextView(this).apply {
+            text = icon; textSize = 20f; gravity = Gravity.CENTER; setTextColor(orange)
             background = surface(0xFFFFF0E9.toInt(), 12)
-        }
-        addView(iconView, LinearLayout.LayoutParams(dp(43), dp(43)))
-        val labels = LinearLayout(this@SettingsActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(11), 0, dp(7), 0)
-        }
-        labels.addView(TextView(this@SettingsActivity).apply {
-            text = title
-            textSize = 13f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(ink)
-        })
-        labels.addView(TextView(this@SettingsActivity).apply {
-            text = value
-            textSize = 11f
-            setTextColor(orange)
-            setPadding(0, dp(4), 0, dp(3))
-        })
-        labels.addView(TextView(this@SettingsActivity).apply {
-            text = description
-            textSize = 10f
-            setTextColor(muted)
-            maxLines = 2
-        })
-        addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(TextView(this@SettingsActivity).apply {
-            text = "›"
-            textSize = 25f
-            setTextColor(0xFF9AA6B5.toInt())
-        })
-        elevation = dp(1).toFloat()
-        setOnClickListener { action() }
-        layoutParams = margins(bottom = 9)
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(11), 0, dp(6), 0) }
+        labels.addView(TextView(this).apply { text = title; textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(ink) })
+        labels.addView(TextView(this).apply { text = value; textSize = 11f; setTextColor(orange); setPadding(0, dp(4), 0, dp(3)) })
+        labels.addView(TextView(this).apply { text = description; textSize = 10f; setTextColor(muted); maxLines = 2 })
+        item.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        item.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(0xFF9AA6B5.toInt()) })
+        item.elevation = dp(1).toFloat(); item.setOnClickListener { action() }
+        contentView.addView(item, margins(bottom = 8))
+    }
+
+    private fun info(title: String, message: String) {
+        AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK", null).show()
+    }
+
+    private fun choose(title: String, values: Array<String>, current: String, selected: (String) -> Unit) {
+        AlertDialog.Builder(this).setTitle(title)
+            .setSingleChoiceItems(values, values.indexOf(current).coerceAtLeast(0)) { dialog, which ->
+                selected(values[which]); dialog.dismiss()
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun surface(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) =
         android.graphics.drawable.GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(radius).toFloat()
+            setColor(color); cornerRadius = dp(radius).toFloat()
             if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
         }
 
@@ -237,15 +214,4 @@ class SettingsActivity : ComponentActivity() {
         }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    private fun choose(title: String, values: Array<String>, current: String, selected: (String) -> Unit) {
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setSingleChoiceItems(values, values.indexOf(current).coerceAtLeast(0)) { dialog, which ->
-                selected(values[which])
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
 }
