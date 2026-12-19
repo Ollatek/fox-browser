@@ -396,6 +396,48 @@ class MainActivity : ComponentActivity() {
         dialogRefreshTabCards()
     }
 
+    /**
+     * Tries to hand well-known quick-access URLs to their Android apps.
+     * Returns true only when an app launch succeeds; otherwise WebView handles
+     * the original HTTPS URL normally.
+     */
+    private fun openQuickAccessApp(uri: Uri): Boolean {
+        val host = uri.host?.lowercase()?.removePrefix("www.") ?: return false
+        val packages = when {
+            host == "youtube.com" || host.endsWith(".youtube.com") ->
+                listOf("com.google.android.youtube")
+            host == "web.whatsapp.com" || host == "whatsapp.com" || host.endsWith(".whatsapp.com") ->
+                listOf("com.whatsapp")
+            host == "facebook.com" || host.endsWith(".facebook.com") ->
+                listOf("com.facebook.katana")
+            host == "mail.google.com" || host == "gmail.com" || host.endsWith(".gmail.com") ->
+                listOf("com.google.android.gm")
+            host == "tiktok.com" || host.endsWith(".tiktok.com") ->
+                listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")
+            host == "instagram.com" || host.endsWith(".instagram.com") ->
+                listOf("com.instagram.android")
+            host == "chatgpt.com" || host.endsWith(".chatgpt.com") ->
+                listOf("com.openai.chatgpt")
+            else -> return false
+        }
+
+        for (packageName in packages) {
+            try {
+                val appIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                    setPackage(packageName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(appIntent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // Try another package variant, then let WebView load the website.
+            } catch (_: SecurityException) {
+                // Some app versions do not expose a compatible URL handler.
+            }
+        }
+        return false
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun createTab(initialUrl: String = homeUrl, load: Boolean = true) {
         val webView = WebView(this).apply {
@@ -433,6 +475,9 @@ class MainActivity : ComponentActivity() {
                         "fox://downloads" -> { showDownloads(); return true }
                         "fox://home" -> { loadHomePage(); return true }
                     }
+                    // Open supported quick-access services in their installed Android
+                    // apps. If no compatible app is installed, keep browsing in WebView.
+                    if (request?.isForMainFrame == true && openQuickAccessApp(targetUri)) return true
                     return false
                 }
 
