@@ -67,6 +67,8 @@ class MainActivity : ComponentActivity() {
     private val homeUrl = "https://fox.browser/home"
     private val browserPrefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
     private val newsExecutor = Executors.newSingleThreadExecutor()
+    private val syncExecutor = Executors.newSingleThreadExecutor()
+    private var initialCloudSyncStarted = false
     private val supabaseUrl = "https://yhqlbdpgdadapdqvcohp.supabase.co"
     private val supabasePublishableKey = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_hYyCq"
     private data class NewsReaderRequest(val url: String, val title: String, val source: String, val published: String, val image: String)
@@ -1427,6 +1429,63 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
         tabOverviewLabel.text = "▦  ${tabs.size} open tab${if (tabs.size == 1) "" else "s"}"
     }
 
+    private fun openFoxTabGroups() {
+        val snapshot = JSONArray()
+        tabs.forEach { tab ->
+            val url = tab.webView.url.orEmpty()
+            if (url.startsWith("https://") || url.startsWith("http://")) {
+                snapshot.put(JSONObject().put("url", url).put("title", tab.webView.title ?: tab.title))
+            }
+        }
+        val intent = Intent(this, FoxTabGroupsActivity::class.java)
+            .putExtra("current_tabs", snapshot.toString())
+        startActivityForResult(intent, REQUEST_FOX_TAB_GROUPS)
+    }
+
+    @Deprecated("Use Activity Result APIs")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_FOX_TAB_GROUPS && resultCode == RESULT_OK) {
+            val urls = data?.getStringArrayListExtra("restored_urls").orEmpty()
+            if (urls.isNotEmpty()) {
+                urls.forEach { url -> createTab(url) }
+                Toast.makeText(this, "Opened ${urls.size} tabs from your Fox group", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (initialCloudSyncStarted) return
+        initialCloudSyncStarted = true
+        val settings = getSharedPreferences("fox_browser_settings", MODE_PRIVATE)
+        if (!settings.getBoolean("auto_open_remote_tab_groups", false)) return
+        syncExecutor.execute {
+            try {
+                val groups = FoxCloudSync.listGroups(this)
+                    .filter { FoxCloudSync.isRemote(this, it) && !FoxCloudSync.isImported(this, it.id) }
+                val urlsToOpen = mutableListOf<String>()
+                groups.forEach { group ->
+                    val urls = FoxCloudSync.groupTabs(this, group.id)
+                    FoxCloudSync.markImported(this, group.id)
+                    urls.forEach { urlsToOpen.add(it.first) }
+                }
+                if (urlsToOpen.isNotEmpty()) runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        urlsToOpen.forEach { createTab(it) }
+                        Toast.makeText(this, "Synced ${urlsToOpen.size} tabs from another device", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) Toast.makeText(
+                        this, e.message ?: "Fox cloud sync could not run", Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
     private fun showBrowserMenu() {
         val navy = Color.rgb(13, 23, 39)
         val navySoft = Color.rgb(25, 42, 64)
@@ -1442,6 +1501,7 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
 
         val actions: List<Triple<String, String, () -> Unit>> = listOf(
             Triple("⟳", "Reload page", { activeTab?.webView?.reload() }),
+            Triple("⇄", "Fox tab groups", { openFoxTabGroups() }),
             Triple("☆", "Save bookmark", { addBookmark() }),
             Triple("★", "Bookmarks", { showSavedPages(false) }),
             Triple("◷", "History", { showSavedPages(true) }),
@@ -1952,10 +2012,13 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
             it.webView.destroy()
         }
         tabs.clear()
+        syncExecutor.shutdownNow()
+        newsExecutor.shutdownNow()
         super.onDestroy()
     }
 
     companion object {
+        private const val REQUEST_FOX_TAB_GROUPS = 7401
         private const val STATE_TAB_URLS = "fox_tab_urls"
         private const val STATE_ACTIVE_TAB = "fox_active_tab"
         private const val STATE_TAB_TIMES = "fox_tab_last_active_times"
