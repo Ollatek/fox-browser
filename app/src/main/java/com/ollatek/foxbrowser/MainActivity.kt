@@ -332,7 +332,7 @@ class MainActivity : ComponentActivity() {
         val url = webView.url ?: return
         val title = webView.title?.takeIf { it.isNotBlank() } ?: url
         val items = readEntries(KEY_BOOKMARKS)
-        if (items.any { it.optString("url") == url }) {
+        if ((0 until items.length()).any { index -> items.optJSONObject(index)?.optString("url") == url }) {
             Toast.makeText(this, "Already bookmarked", Toast.LENGTH_SHORT).show()
             return
         }
