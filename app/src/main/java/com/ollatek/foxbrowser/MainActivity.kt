@@ -114,16 +114,6 @@ class MainActivity : ComponentActivity() {
             textSize = 10f
             setTextColor(0xFF9EADC0.toInt())
         })
-        val tabCount = TextView(this).apply {
-            text = "1"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(navySoft, 18)
-            minWidth = dp(34)
-            minHeight = dp(34)
-            setOnClickListener { showTabSwitcher() }
-        }
         val menuTop = TextView(this).apply {
             text = "⋮"
             textSize = 27f
@@ -134,81 +124,16 @@ class MainActivity : ComponentActivity() {
         }
         brandRow.addView(brandMark)
         brandRow.addView(brandText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        brandRow.addView(tabCount)
         brandRow.addView(menuTop)
         topArea.addView(brandRow)
 
-        val addressRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(13), 0, dp(6), 0)
-            background = rounded(Color.WHITE, 16)
-        }
-        val searchIcon = TextView(this).apply {
-            text = "⌕"
-            textSize = 25f
-            setTextColor(0xFF63748A.toInt())
-            setPadding(0, 0, dp(7), 0)
-        }
+        // Keep the address field as an internal controller; the visible search
+        // experience is provided by the Fox homepage, avoiding a duplicate bar.
         addressBar = EditText(this).apply {
-            hint = "Search or enter address"
-            textSize = 14f
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_GO
-            setTextColor(0xFF172235.toInt())
-            setHintTextColor(0xFF8794A5.toInt())
-            setPadding(0, 0, dp(5), 0)
-            background = null
             setSelectAllOnFocus(true)
         }
-        val goButton = TextView(this).apply {
-            text = "GO"
-            textSize = 11f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(orange, 12)
-            setPadding(dp(14), dp(11), dp(14), dp(11))
-            setOnClickListener { loadFromAddressBar() }
-        }
-        addressRow.addView(searchIcon)
-        addressRow.addView(addressBar, LinearLayout.LayoutParams(0, dp(48), 1f))
-        addressRow.addView(goButton)
-        val addressParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(54)
-        ).apply { topMargin = dp(9) }
-        topArea.addView(addressRow, addressParams)
-
-        val quickActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(7), 0, 0)
-        }
-        fun topAction(symbol: String, label: String, action: () -> Unit) =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                setPadding(dp(9), dp(7), dp(10), dp(7))
-                background = rounded(navySoft, 18)
-                addView(TextView(this@MainActivity).apply {
-                    text = symbol
-                    textSize = 14f
-                    setTextColor(0xFFFFA477.toInt())
-                    setPadding(0, 0, dp(5), 0)
-                })
-                addView(TextView(this@MainActivity).apply {
-                    text = label
-                    textSize = 11f
-                    setTextColor(0xFFE3EAF2.toInt())
-                })
-                setOnClickListener { action() }
-            }
-        quickActions.addView(topAction("★", "Bookmarks") { showSavedPages(false) })
-        quickActions.addView(topAction("◷", "History") { showSavedPages(true) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(8) })
-        quickActions.addView(topAction("↓", "Downloads") { showDownloads() },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(8) })
-        topArea.addView(quickActions)
 
         tabStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
