@@ -25,7 +25,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-private object FoxAuth {
+internal object FoxAuth {
     const val base = "https://yhqlbdpgdadapdqvcohp.supabase.co"
     const val key = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_h1YyCq"
     const val redirect = "foxbrowser://login-callback"
@@ -61,7 +61,7 @@ private object FoxAuth {
         catch(_:Exception){v.clear();null}
     }
 }
-private class Vault(context:Context) {
+internal class Vault(context:Context) {
     private val p=context.getSharedPreferences("fox_secure_auth",Context.MODE_PRIVATE)
     private val alias="fox_auth_aes_v1"
     private fun key():SecretKey {
@@ -135,7 +135,7 @@ class FoxAccountActivity:ComponentActivity(){
         val s=Vault(this).read();panel.removeAllViews()
         panel.addView(TextView(this).apply{text="You're signed in";textSize=23f;setTypeface(null,Typeface.BOLD);setTextColor(0xFF17263B.toInt())})
         panel.addView(TextView(this).apply{text=s?.optString("email").orEmpty();textSize=14f;setTextColor(orange);setPadding(0,dp(10),0,dp(18))})
-        panel.addView(TextView(this).apply{text="Your Fox account is ready. Cloud tab-group synchronisation will be connected next.";textSize=13f;setTextColor(0xFF8290A2.toInt())})
+        panel.addView(TextView(this).apply{text="Your Fox account is ready. You can now save and restore tab groups across your signed-in devices.";textSize=13f;setTextColor(0xFF8290A2.toInt())})
         panel.addView(Button(this).apply{text="Sign out";setOnClickListener{val t=Vault(this@FoxAccountActivity).read()?.optString("access_token");pool.execute{try{if(!t.isNullOrBlank())FoxAuth.call("logout",token=t)}catch(_:Exception){};Vault(this@FoxAccountActivity).clear();runOnUiThread{render();status.text="Signed out."}}}},lp(22))
     }
     private fun lp(top:Int=0,bottom:Int=0)=LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(top);bottomMargin=dp(bottom)}
