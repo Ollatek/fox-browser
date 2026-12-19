@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
     private val homeRecoveryAttempts = mutableSetOf<Int>()
     private var startupHomePending = true
     private var startupHomeLoadIssued = false
+    private var lastAppliedTheme = "System"
     private lateinit var accountAvatar: ImageView
     private lateinit var accountLabel: TextView
     private val homeUrl = "https://fox.browser/home"
@@ -112,6 +113,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lastAppliedTheme = BrowserPrefs.theme(this)
 
         val navy = Color.rgb(13, 23, 39)
         val navySoft = Color.rgb(24, 39, 60)
@@ -816,6 +818,11 @@ class MainActivity : ComponentActivity() {
     private fun searchEngineQueryParameter(): String = if (BrowserPrefs.searchEngine(this) == "Yahoo") "p" else "q"
 
     private fun homePageHtml(): String {
+        val themeClass = when (BrowserPrefs.theme(this)) {
+            "Dark" -> "dark"
+            "Light" -> "light"
+            else -> "system"
+        }
         val cachedNews = browserPrefs.getString("cached_global_news", "[]") ?: "[]"
         return """
 <!doctype html><html lang="en"><head>
@@ -1925,6 +1932,16 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
 
     override fun onResume() {
         super.onResume()
+        val selectedTheme = BrowserPrefs.theme(this)
+        if (selectedTheme != lastAppliedTheme) {
+            lastAppliedTheme = selectedTheme
+            val current = activeTab?.webView
+            if (current?.url == homeUrl) loadHomeInto(current)
+            window.statusBarColor = Color.rgb(13, 23, 39)
+            window.navigationBarColor = if (selectedTheme == "Light") Color.WHITE else Color.rgb(13, 23, 39)
+            if (Build.VERSION.SDK_INT >= 26) window.decorView.systemUiVisibility =
+                if (selectedTheme == "Light") View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+        }
         refreshAccountHeader()
         val settings = getSharedPreferences("fox_browser_settings", MODE_PRIVATE)
         if (settings.getBoolean("auto_open_remote_tab_groups", false)) {
