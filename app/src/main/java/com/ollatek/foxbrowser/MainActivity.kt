@@ -256,7 +256,12 @@ class MainActivity : ComponentActivity() {
 
         val restoredUrls = savedInstanceState?.getStringArrayList(STATE_TAB_URLS)
         if (!restoredUrls.isNullOrEmpty()) {
-            restoredUrls.forEach { createTab(it) }
+            val restoredTimes = savedInstanceState.getLongArray(STATE_TAB_TIMES)
+            restoredUrls.forEachIndexed { index, url ->
+                createTab(url)
+                restoredTimes?.getOrNull(index)?.let { tabs.last().lastActiveAt = it }
+            }
+            persistOpenTabs()
             val selected = savedInstanceState.getInt(STATE_ACTIVE_TAB, tabs.first().id)
             switchToTab(if (tabs.any { it.id == selected }) selected else tabs.first().id)
         } else {
@@ -385,6 +390,11 @@ class MainActivity : ComponentActivity() {
                         progressBar.visibility = View.VISIBLE
                     }
                     updateTabLabelFor(view)
+                    val currentTab = tabs.firstOrNull { it.webView === view }
+                    if (currentTab?.id == activeTabId) {
+                        currentTab.lastActiveAt = System.currentTimeMillis()
+                        persistOpenTabs()
+                    }
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
@@ -1930,6 +1940,7 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
             ArrayList(tabs.map { if (it.webView.url == homeUrl || it.webView.url.isNullOrBlank()) homeUrl else it.webView.url!! })
         )
         outState.putInt(STATE_ACTIVE_TAB, activeTabId)
+        outState.putLongArray(STATE_TAB_TIMES, tabs.map { it.lastActiveAt }.toLongArray())
         super.onSaveInstanceState(outState)
     }
 
@@ -1945,6 +1956,7 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
     companion object {
         private const val STATE_TAB_URLS = "fox_tab_urls"
         private const val STATE_ACTIVE_TAB = "fox_active_tab"
+        private const val STATE_TAB_TIMES = "fox_tab_last_active_times"
         private const val KEY_BOOKMARKS = "bookmarks"
         private const val KEY_HISTORY = "history"
         private const val KEY_READING_LIST = "reading_list"
