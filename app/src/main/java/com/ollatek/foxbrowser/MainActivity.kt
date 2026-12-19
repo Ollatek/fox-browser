@@ -64,73 +64,192 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val navy = Color.rgb(13, 23, 39)
+        val navySoft = Color.rgb(24, 39, 60)
+        val orange = Color.rgb(245, 105, 55)
+        val canvas = Color.rgb(246, 248, 251)
+        val muted = Color.rgb(137, 151, 169)
+
+        fun rounded(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) =
+            android.graphics.drawable.GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = dp(radius).toFloat()
+                if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+            }
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(canvas)
+            clipToPadding = false
         }
 
-        val header = LinearLayout(this).apply {
+        val topArea = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setBackgroundColor(navy)
+        }
+
+        val brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            setBackgroundColor(Color.rgb(22, 25, 35))
         }
-
-        val brand = TextView(this).apply {
-            text = "FOX"
-            textSize = 18f
-            setTextColor(Color.WHITE)
+        val brandMark = TextView(this).apply {
+            text = "🦊"
+            textSize = 22f
             setPadding(0, 0, dp(8), 0)
         }
+        val brandText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        brandText.addView(TextView(this).apply {
+            text = "FOX BROWSER"
+            textSize = 15f
+            letterSpacing = 1.3f
+            setTextColor(Color.WHITE)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        brandText.addView(TextView(this).apply {
+            text = "Browse beyond the ordinary"
+            textSize = 10f
+            setTextColor(0xFF9EADC0.toInt())
+        })
+        val tabCount = TextView(this).apply {
+            text = "1"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(navySoft, 18)
+            minWidth = dp(34)
+            minHeight = dp(34)
+            setOnClickListener { showTabSwitcher() }
+        }
+        val menuTop = TextView(this).apply {
+            text = "⋮"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), 0, dp(2), 0)
+            setOnClickListener { showBrowserMenu() }
+        }
+        brandRow.addView(brandMark)
+        brandRow.addView(brandText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        brandRow.addView(tabCount)
+        brandRow.addView(menuTop)
+        topArea.addView(brandRow)
 
+        val addressRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), 0, dp(6), 0)
+            background = rounded(Color.WHITE, 16)
+        }
+        val searchIcon = TextView(this).apply {
+            text = "⌕"
+            textSize = 25f
+            setTextColor(0xFF63748A.toInt())
+            setPadding(0, 0, dp(7), 0)
+        }
         addressBar = EditText(this).apply {
-            hint = "Search or enter website"
+            hint = "Search or enter address"
             textSize = 14f
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_GO
-            setTextColor(Color.BLACK)
-            setHintTextColor(Color.GRAY)
-            setPadding(dp(10), 0, dp(10), 0)
-            setBackgroundColor(Color.WHITE)
+            setTextColor(0xFF172235.toInt())
+            setHintTextColor(0xFF8794A5.toInt())
+            setPadding(0, 0, dp(5), 0)
+            background = null
+            isSelectAllOnFocus = true
         }
+        val goButton = TextView(this).apply {
+            text = "GO"
+            textSize = 11f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(orange, 12)
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            setOnClickListener { loadFromAddressBar() }
+        }
+        addressRow.addView(searchIcon)
+        addressRow.addView(addressBar, LinearLayout.LayoutParams(0, dp(48), 1f))
+        addressRow.addView(goButton)
+        val addressParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(54)
+        ).apply { topMargin = dp(16) }
+        topArea.addView(addressRow, addressParams)
 
-        header.addView(brand)
-        header.addView(addressBar, LinearLayout.LayoutParams(0, dp(44), 1f))
-        header.addView(makeButton("Go") { loadFromAddressBar() })
+        val quickActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, 0)
+        }
+        fun topAction(symbol: String, label: String, action: () -> Unit) =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(dp(9), dp(7), dp(10), dp(7))
+                background = rounded(navySoft, 18)
+                addView(TextView(this@MainActivity).apply {
+                    text = symbol
+                    textSize = 14f
+                    setTextColor(0xFFFFA477.toInt())
+                    setPadding(0, 0, dp(5), 0)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    textSize = 11f
+                    setTextColor(0xFFE3EAF2.toInt())
+                })
+                setOnClickListener { action() }
+            }
+        quickActions.addView(topAction("★", "Bookmarks") { showSavedPages(false) })
+        quickActions.addView(topAction("◷", "History") { showSavedPages(true) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(8) })
+        quickActions.addView(topAction("↓", "Downloads") { showDownloads() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(8) })
+        topArea.addView(quickActions)
 
         tabStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(4), dp(6), dp(4))
-            setBackgroundColor(Color.rgb(238, 240, 244))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setBackgroundColor(Color.rgb(235, 239, 245))
         }
         val tabScroller = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             addView(tabStrip)
         }
         val tabHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(tabScroller, LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(makeButton("+") { createTab() })
+            setBackgroundColor(Color.rgb(235, 239, 245))
+            addView(tabScroller, LinearLayout.LayoutParams(0, dp(52), 1f))
+            addView(TextView(this@MainActivity).apply {
+                text = "+ New"
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(0xFFCB542F.toInt())
+                gravity = Gravity.CENTER
+                setPadding(dp(12), 0, dp(14), 0)
+                setOnClickListener { createTab() }
+            })
         }
 
-        progressBar = ProgressBar(
-            this, null, android.R.attr.progressBarStyleHorizontal
-        ).apply {
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progress = 0
             visibility = View.GONE
+            progressTintList = android.content.res.ColorStateList.valueOf(orange)
         }
-
         pageTitle = TextView(this).apply {
             text = "Ready to browse"
-            textSize = 12f
-            setTextColor(Color.DKGRAY)
-            setPadding(dp(12), dp(5), dp(12), dp(5))
+            textSize = 11f
+            setTextColor(muted)
+            setPadding(dp(15), dp(7), dp(15), dp(7))
             maxLines = 1
+            setBackgroundColor(Color.WHITE)
         }
-
         pageContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.WHITE)
@@ -139,9 +258,9 @@ class MainActivity : ComponentActivity() {
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setPadding(dp(7), dp(6), dp(7), dp(7))
             setBackgroundColor(Color.WHITE)
-            elevation = dp(10).toFloat()
+            elevation = dp(12).toFloat()
         }
         bottomBar.addView(makeBottomButton("‹", "Back") {
             activeTab?.webView?.let { if (it.canGoBack()) it.goBack() }
@@ -150,23 +269,23 @@ class MainActivity : ComponentActivity() {
             activeTab?.webView?.let { if (it.canGoForward()) it.goForward() }
         })
         bottomBar.addView(makeBottomButton("⌂", "Home") { loadHomePage() })
-        bottomBar.addView(makeBottomButton("▢", "Tabs") { createTab() })
-        bottomBar.addView(makeBottomButton("⋮", "Menu") { showBrowserMenu() })
+        bottomBar.addView(makeBottomButton("▢", "Tabs") { showTabSwitcher() })
+        bottomBar.addView(makeBottomButton("⋮", "Tools") { showBrowserMenu() })
 
-        root.addView(header)
+        root.addView(topArea)
         root.addView(tabHeader)
-        root.addView(progressBar, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(3)
-        ))
+        root.addView(progressBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)))
         root.addView(pageTitle)
         root.addView(pageContainer, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         root.addView(bottomBar, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(62)
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(64)
         ))
-        window.statusBarColor = Color.rgb(22, 25, 35)
-        window.navigationBarColor = Color.rgb(22, 25, 35)
+
+        window.statusBarColor = navy
+        window.navigationBarColor = navy
+        window.decorView.systemUiVisibility = 0
         root.setOnApplyWindowInsetsListener { view, insets ->
             view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
             insets
@@ -174,8 +293,7 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
 
         addressBar.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_GO ||
-                actionId == EditorInfo.IME_ACTION_DONE) {
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
                 loadFromAddressBar()
                 true
             } else false
