@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var pageTitle: TextView
     private lateinit var tabStrip: LinearLayout
+    private lateinit var tabOverviewLabel: TextView
     private lateinit var pageContainer: LinearLayout
     private val homeUrl = "https://fox.browser/home"
     private val browserPrefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
@@ -220,15 +221,15 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(7), dp(16), dp(7))
             setBackgroundColor(Color.rgb(235, 239, 245))
-            addView(TextView(this@MainActivity).apply {
+            tabOverviewLabel = TextView(this@MainActivity).apply {
                 text = "▦  1 open tab"
                 textSize = 12f
                 setTypeface(null, android.graphics.Typeface.BOLD)
                 setTextColor(0xFF26364B.toInt())
                 gravity = Gravity.CENTER_VERTICAL
                 setOnClickListener { showTabSwitcher() }
-                tag = "fox_tab_overview_label"
-            }, LinearLayout.LayoutParams(0, dp(38), 1f))
+            }
+            addView(tabOverviewLabel, LinearLayout.LayoutParams(0, dp(38), 1f))
             addView(TextView(this@MainActivity).apply {
                 text = "＋ New tab"
                 textSize = 12f
@@ -928,10 +929,8 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
     }
 
     private fun updateTabOverviewLabel() {
-        if (!::tabStrip.isInitialized) return
-        val root = tabStrip.parent
-        val label = (root as? ViewGroup)?.findViewWithTag<TextView>("fox_tab_overview_label")
-        label?.text = "▦  ${tabs.size} open tab${if (tabs.size == 1) "" else "s"}"
+        if (!::tabOverviewLabel.isInitialized) return
+        tabOverviewLabel.text = "▦  ${tabs.size} open tab${if (tabs.size == 1) "" else "s"}"
     }
 
     private fun showBrowserMenu() {
