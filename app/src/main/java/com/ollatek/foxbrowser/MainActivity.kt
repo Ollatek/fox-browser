@@ -123,20 +123,34 @@ class MainActivity : ComponentActivity() {
         }
 
         val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setPadding(dp(4), dp(3), dp(4), dp(3))
             setBackgroundColor(Color.rgb(245, 246, 249))
         }
-        toolbar.addView(makeButton("‹") {
+        val navigationRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        navigationRow.addView(makeButton("‹") {
             activeTab?.webView?.let { if (it.canGoBack()) it.goBack() }
         })
-        toolbar.addView(makeButton("›") {
+        navigationRow.addView(makeButton("›") {
             activeTab?.webView?.let { if (it.canGoForward()) it.goForward() }
         })
-        toolbar.addView(makeButton("↻") { activeTab?.webView?.reload() })
-        toolbar.addView(makeButton("Home") { activeTab?.webView?.loadUrl(homeUrl) })
-        toolbar.addView(makeButton("Share") { shareCurrentPage() })
+        navigationRow.addView(makeButton("↻") { activeTab?.webView?.reload() })
+        navigationRow.addView(makeButton("Home") { activeTab?.webView?.loadUrl(homeUrl) })
+        navigationRow.addView(makeButton("Share") { shareCurrentPage() })
+
+        val libraryRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        libraryRow.addView(makeButton("★ Save") { addBookmark() })
+        libraryRow.addView(makeButton("Bookmarks") { showSavedPages(false) })
+        libraryRow.addView(makeButton("History") { showSavedPages(true) })
+        toolbar.addView(navigationRow)
+        toolbar.addView(libraryRow)
 
         root.addView(header)
         root.addView(tabHeader)
