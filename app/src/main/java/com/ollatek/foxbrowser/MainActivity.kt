@@ -386,6 +386,11 @@ footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:activ
         val index = tabs.indexOfFirst { it.id == tabId }
         if (index < 0) return
         val closing = tabs[index]
+        val closedUrl = closing.webView.url
+        if (!closedUrl.isNullOrBlank() && closedUrl != homeUrl && !closedUrl.startsWith("data:")) {
+            recentlyClosedTabs.addFirst(closedUrl to closing.title)
+            while (recentlyClosedTabs.size > 10) recentlyClosedTabs.removeLast()
+        }
         pageContainer.removeView(closing.webView)
         closing.webView.stopLoading()
         closing.webView.destroy()
