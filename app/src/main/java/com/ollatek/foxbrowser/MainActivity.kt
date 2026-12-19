@@ -66,6 +66,8 @@ class MainActivity : ComponentActivity() {
     private val homeUrl = "https://fox.browser/home"
     private val browserPrefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
     private val newsExecutor = Executors.newSingleThreadExecutor()
+    private val supabaseUrl = "https://yhqlbdpgdadapdqvcohp.supabase.co"
+    private val supabasePublishableKey = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_hYyCq"
     private data class NewsReaderRequest(val url: String, val title: String, val source: String, val published: String, val image: String)
     private var pendingNewsReader: NewsReaderRequest? = null
 
@@ -468,6 +470,55 @@ function renderFoxNews(items){
                 else { pendingNewsReader = NewsReaderRequest(url, title, source, published, image); target.loadUrl(url) }
             }
         }
+        @JavascriptInterface fun loadComments(articleUrl: String) {
+            newsExecutor.execute {
+                val rows = JSONArray()
+                var error: String? = null
+                var conn: HttpURLConnection? = null
+                try {
+                    val query = "/rest/v1/article_comments?select=id,display_name,comment,created_at&article_url=eq." + java.net.URLEncoder.encode(articleUrl, "UTF-8") + "&order=created_at.desc&limit=50"
+                    conn = (URL(supabaseUrl + query).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"; connectTimeout = 10000; readTimeout = 10000
+                        setRequestProperty("apikey", supabasePublishableKey)
+                        setRequestProperty("Authorization", "Bearer " + supabasePublishableKey)
+                    }
+                    val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+                    for (i in 0 until arr.length()) rows.put(arr.getJSONObject(i))
+                } catch (e: Exception) { error = e.message ?: "Unable to load comments" }
+                finally { conn?.disconnect() }
+                val payload = JSONObject().put("comments", rows).put("error", error).toString()
+                runOnUiThread { target.evaluateJavascript("window.foxCommentsLoaded && window.foxCommentsLoaded(${JSONObject.quote(payload)})", null) }
+            }
+        }
+        @JavascriptInterface fun postComment(articleUrl: String, articleTitle: String, displayName: String, comment: String) {
+            val name = displayName.trim(); val message = comment.trim()
+            if (!articleUrl.startsWith("https://") || name.length !in 2..40 || message.length !in 2..1000) {
+                runOnUiThread { target.evaluateJavascript("window.foxCommentPosted && window.foxCommentPosted(false, 'Please enter a valid name and comment.')", null) }
+                return
+            }
+            newsExecutor.execute {
+                var error: String? = null; var conn: HttpURLConnection? = null
+                try {
+                    conn = (URL(supabaseUrl + "/rest/v1/article_comments").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"; doOutput = true; connectTimeout = 10000; readTimeout = 10000
+                        setRequestProperty("apikey", supabasePublishableKey)
+                        setRequestProperty("Authorization", "Bearer " + supabasePublishableKey)
+                        setRequestProperty("Content-Type", "application/json")
+                        setRequestProperty("Prefer", "return=minimal")
+                    }
+                    val body = JSONObject().put("article_url", articleUrl).put("article_title", articleTitle.take(300)).put("display_name", name).put("comment", message).toString()
+                    conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    val status = conn.responseCode
+                    if (status !in 200..299) error = "Comment could not be posted (HTTP $status)."
+                } catch (e: Exception) { error = e.message ?: "Unable to post comment" }
+                finally { conn?.disconnect() }
+                val errorArg = error?.let { JSONObject.quote(it) } ?: "null"
+                runOnUiThread {
+                    target.evaluateJavascript("window.foxCommentPosted && window.foxCommentPosted(${error == null}, $errorArg)", null)
+                    if (error == null) target.evaluateJavascript("window.FoxNews && window.FoxNews.loadComments(${JSONObject.quote(articleUrl)})", null)
+                }
+            }
+        }
     }
 
     private fun renderNewsReader(view: WebView, request: NewsReaderRequest) {
@@ -487,9 +538,9 @@ function renderFoxNews(items){
           const hero=__IMAGE__;if(hero.startsWith('https://')&&!seen.has(hero)){seen.add(hero);images.unshift(hero)}
           const gallery=images.map(src=>'<figure><img loading="lazy" src="'+src+'"><figcaption>Article photograph</figcaption></figure>').join('');
           const original=__URL__;
-          const css='*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#1b2b40;font-family:Georgia,serif}.top{background:linear-gradient(145deg,#101a2b,#203b5b);color:white;padding:22px 20px 25px}.brand{font:700 11px Arial;letter-spacing:2px;color:#f5a17e}.kicker{font:700 10px Arial;color:#e5683d;margin-top:24px}h1{font:700 27px/1.2 Arial;margin:10px 0 12px}.meta{font:12px Arial;color:#c5d2e0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.actions a,.actions button{border:0;border-radius:10px;padding:10px 12px;font:700 11px Arial;text-decoration:none;background:white;color:#1d3048}.actions a{background:#e5683d;color:white}.content{max-width:720px;margin:auto;padding:20px 18px 45px}.dek{font:16px/1.6 Arial;color:#62748a}.article{font-size:18px;line-height:1.78}.article p{margin:0 0 20px}.article h2,.article h3{font:700 20px/1.35 Arial;margin:28px 0 12px}figure{margin:22px 0}figure img{width:100%;height:auto;max-height:480px;object-fit:cover;border-radius:14px;background:#e2e8ef}figcaption{font:11px Arial;color:#8290a2;margin-top:7px}.gallery{border-top:1px solid #dfe6ee;margin-top:28px;padding-top:15px}.footer{font:11px Arial;color:#8795a6;margin-top:28px}body.large .article{font-size:21px}body.dark{background:#111b29;color:#e7edf5}body.dark .dek{color:#aab8c9}';
+          const css='*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#1b2b40;font-family:Georgia,serif}.top{background:linear-gradient(145deg,#101a2b,#203b5b);color:white;padding:22px 20px 25px}.brand{font:700 11px Arial;letter-spacing:2px;color:#f5a17e}.kicker{font:700 10px Arial;color:#e5683d;margin-top:24px}h1{font:700 27px/1.2 Arial;margin:10px 0 12px}.meta{font:12px Arial;color:#c5d2e0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.actions a,.actions button{border:0;border-radius:10px;padding:10px 12px;font:700 11px Arial;text-decoration:none;background:white;color:#1d3048}.actions a{background:#e5683d;color:white}.content{max-width:720px;margin:auto;padding:20px 18px 45px}.dek{font:16px/1.6 Arial;color:#62748a}.article{font-size:18px;line-height:1.78}.article p{margin:0 0 20px}.article h2,.article h3{font:700 20px/1.35 Arial;margin:28px 0 12px}figure{margin:22px 0}figure img{width:100%;height:auto;max-height:480px;object-fit:cover;border-radius:14px;background:#e2e8ef}figcaption{font:11px Arial;color:#8290a2;margin-top:7px}.gallery{border-top:1px solid #dfe6ee;margin-top:28px;padding-top:15px}.footer{font:11px Arial;color:#8795a6;margin-top:28px}body.large .article{font-size:21px}body.dark{background:#111b29;color:#e7edf5}body.dark .dek{color:#aab8c9}.comments{font:14px Arial;margin-top:32px;padding:18px;background:#fff;border:1px solid #e1e7ef;border-radius:16px}.comments h2{font:700 20px Arial;margin:0 0 6px}.comment-note,.comment-status{font-size:12px;color:#718096}.comments input,.comments textarea{width:100%;padding:12px;border:1px solid #d7e0ea;border-radius:10px;font:14px Arial;margin:6px 0 10px}.comments textarea{min-height:90px}.comments button{border:0;border-radius:10px;background:#e5683d;color:white;font-weight:700;padding:12px 16px}.comment-item{border-top:1px solid #e8edf3;padding:13px 0}.comment-author{font-weight:700}.comment-date{font-size:11px;color:#8795a6;margin-left:8px}.comment-text{white-space:pre-wrap;line-height:1.5;margin-top:6px}body.dark .comments{background:#192638;color:#e7edf5}body.dark .comments input,body.dark .comments textarea{background:#111b29;color:#e7edf5}';
           const safeBlocks=blocks.length?blocks.join(''):'<p>Fox could not extract the full text from this publisher. Use the original article link to continue reading.</p>';
-          document.open();document.write('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+css+'</style></head><body><header class="top"><div class="brand">FOX BROWSER · NEWS READER</div><div class="kicker">__SOURCE__</div><h1>'+title+'</h1><div class="meta">__PUBLISHED__</div><div class="actions"><a href="'+original+'">Open original story ↗</a><button onclick="document.body.classList.toggle(\'large\')">A+ Text</button><button onclick="document.body.classList.toggle(\'dark\')">Reading theme</button></div></header><main class="content">'+(desc?'<p class="dek">'+desc+'</p>':'')+'<article class="article">'+safeBlocks+'</article><section class="gallery"><h2>More images from this story</h2>'+gallery+'</section><div class="footer">Content and photographs belong to the original publisher. Some publishers may limit access.</div></main></body></html>');document.close();
+          document.open();document.write('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+css+'</style></head><body><header class="top"><div class="brand">FOX BROWSER · NEWS READER</div><div class="kicker">__SOURCE__</div><h1>'+title+'</h1><div class="meta">__PUBLISHED__</div><div class="actions"><a href="'+original+'">Open original story ↗</a><button onclick="document.body.classList.toggle(\'large\')">A+ Text</button><button onclick="document.body.classList.toggle(\'dark\')">Reading theme</button></div></header><main class="content">'+(desc?'<p class="dek">'+desc+'</p>':'')+'<article class="article">'+safeBlocks+'</article><section class="gallery"><h2>More images from this story</h2>'+gallery+'</section><section class="comments"><h2>Reader comments <span id="comment-count">(0)</span></h2><p class="comment-note">Comments are public and visible to other Fox Browser readers.</p><form id="comment-form"><input id="comment-name" maxlength="40" minlength="2" placeholder="Your display name" required><textarea id="comment-message" maxlength="1000" minlength="2" placeholder="Write your comment..." required></textarea><button id="comment-submit" type="submit">Post comment</button></form><div id="comment-status" class="comment-status">Loading comments…</div><div id="comment-list"></div></section><div class="footer">Content and photographs belong to the original publisher. Some publishers may limit access.</div></main><script>const articleUrl=__COMMENT_URL__;const articleTitle=__COMMENT_TITLE__;function esc(v){return String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}window.foxCommentsLoaded=function(raw){const d=JSON.parse(raw),list=document.getElementById("comment-list"),status=document.getElementById("comment-status");if(d.error){status.textContent="Could not load comments. Check your connection.";return}const a=d.comments||[];document.getElementById("comment-count").textContent="("+a.length+")";status.textContent=a.length?"Latest comments":"Be the first to comment.";list.innerHTML=a.map(c=>'<div class="comment-item"><b class="comment-author">'+esc(c.display_name)+'</b><span class="comment-date">'+esc(new Date(c.created_at).toLocaleString())+'</span><div class="comment-text">'+esc(c.comment)+'</div></div>').join("")};window.foxCommentPosted=function(ok,msg){document.getElementById("comment-status").textContent=ok?"Comment posted.":(msg||"Unable to post comment.")};document.getElementById("comment-form").addEventListener("submit",e=>{e.preventDefault();const n=document.getElementById("comment-name").value.trim(),m=document.getElementById("comment-message").value.trim();document.getElementById("comment-status").textContent="Posting…";window.FoxNews.postComment(articleUrl,articleTitle,n,m)});window.FoxNews.loadComments(articleUrl);</script></body></html>');document.close();
         })();
         """.trimIndent()
             .replace("__TITLE__", JSONObject.quote(request.title))
@@ -497,6 +548,8 @@ function renderFoxNews(items){
             .replace("__URL__", JSONObject.quote(request.url))
             .replace("__SOURCE__", request.source.uppercase().replace("<", "").replace(">", ""))
             .replace("__PUBLISHED__", request.published.replace("<", "").replace(">", ""))
+            .replace("__COMMENT_URL__", JSONObject.quote(request.url))
+            .replace("__COMMENT_TITLE__", JSONObject.quote(request.title))
         view.evaluateJavascript(script, null)
     }
 
