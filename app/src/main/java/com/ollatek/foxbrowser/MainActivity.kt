@@ -38,7 +38,6 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.activity.OnBackPressedCallback
 import org.xmlpull.v1.XmlPullParser
 import java.net.HttpURLConnection
@@ -374,22 +373,11 @@ class MainActivity : ComponentActivity() {
 
     private fun openGoogleSignIn(uri: Uri) {
         try {
-            CustomTabsIntent.Builder()
-                .setShowTitle(true)
-                .build()
-                .launchUrl(this, uri)
-        } catch (_: ActivityNotFoundException) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, uri))
-            } catch (_: Exception) {
-                Toast.makeText(this, "No browser is available for Google sign-in", Toast.LENGTH_LONG).show()
-            }
+            // Use the Android default browser so Google can use its own
+            // authenticated session and present its supported account chooser.
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: Exception) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, uri))
-            } catch (_: Exception) {
-                Toast.makeText(this, "Unable to open Google sign-in", Toast.LENGTH_LONG).show()
-            }
+            Toast.makeText(this, "Unable to open Google sign-in", Toast.LENGTH_LONG).show()
         }
     }
 
