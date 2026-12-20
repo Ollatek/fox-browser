@@ -123,7 +123,6 @@ class FoxNewsNotificationWorker(context: Context, params: WorkerParameters) : Wo
             .setContentText(latest.title)
             .setStyle(NotificationCompat.BigTextStyle().bigText(latest.title))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_NEWS)
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
