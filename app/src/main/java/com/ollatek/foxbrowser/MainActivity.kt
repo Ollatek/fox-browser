@@ -1353,18 +1353,6 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
         }
     }
 
-    @Deprecated("Deprecated in Android API; retained for broad device compatibility")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == voiceSearchRequestCode && resultCode == RESULT_OK) {
-            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!spoken.isNullOrBlank()) {
-                addressBar.setText(spoken)
-                loadFromAddressBar()
-            }
-        }
-    }
-
     private fun loadFromAddressBar() {
         val input = addressBar.text.toString().trim()
         if (input.isBlank()) return
@@ -2046,6 +2034,14 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
     @Deprecated("Use Activity Result APIs")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == voiceSearchRequestCode && resultCode == RESULT_OK) {
+            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                addressBar.setText(spoken)
+                loadFromAddressBar()
+            }
+            return
+        }
         if (requestCode == REQUEST_FOX_TAB_GROUPS && resultCode == RESULT_OK) {
             val urls = data?.getStringArrayListExtra("restored_urls").orEmpty()
             if (urls.isNotEmpty()) {
