@@ -34,5 +34,7 @@ android {
 
 dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
 }
