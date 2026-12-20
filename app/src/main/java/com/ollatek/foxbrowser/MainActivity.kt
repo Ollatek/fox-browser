@@ -908,98 +908,77 @@ class MainActivity : ComponentActivity() {
     private fun searchEngineQueryParameter(): String = if (BrowserPrefs.searchEngine(this) == "Yahoo") "p" else "q"
 
     private fun homePageHtml(): String {
-        val themeClass = when (BrowserPrefs.theme(this)) {
-            "Dark" -> "dark"
-            "Light" -> "light"
-            else -> "system"
-        }
+        val themeClass = when (BrowserPrefs.theme(this)) { "Dark" -> "dark"; "Light" -> "light"; else -> "system" }
         val cachedNews = browserPrefs.getString("cached_global_news", "[]") ?: "[]"
+        val recent = JSONArray()
+        val history = readEntries(KEY_HISTORY)
+        for (i in 0 until minOf(history.length(), 8)) {
+            val item = history.optJSONObject(i) ?: continue
+            val url = item.optString("url")
+            if (url.startsWith("http://") || url.startsWith("https://")) recent.put(item)
+        }
         return """
-<!doctype html><html lang="en"><head>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#101a2b"><title>Fox Home</title>
+<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#f7f7fb"><title>Fox Home</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172235;font-family:Arial,sans-serif}
-.hero{background:linear-gradient(145deg,#101a2b,#1d3554);padding:28px 20px 34px;color:#fff;border-radius:0 0 26px 26px}
-.brand{font-size:13px;letter-spacing:3px;font-weight:700;color:#a9c7e8}
-h1{font-size:29px;line-height:1.15;margin:14px 0 7px;font-weight:700}
-.sub{font-size:14px;color:#c7d5e5;margin:0 0 22px}
-.search{display:flex;background:#fff;border-radius:14px;padding:5px;box-shadow:0 8px 24px #07132655}
-.search input{min-width:0;flex:1;border:0;outline:0;padding:13px 12px;font-size:15px;color:#172235;background:transparent}
-.search button{border:0;border-radius:10px;background:#e65b35;color:#fff;font-weight:700;padding:0 17px;font-size:14px}
-main{padding:22px 17px 30px}.section{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 13px}
-h2{font-size:17px;margin:0;font-weight:700;color:#1c2b40}.muted{font-size:12px;color:#8290a2}
-.sites{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 9px;margin-bottom:27px}
-.site{background:#fff;border:1px solid #e8edf3;border-radius:15px;padding:14px 4px 11px;text-align:center;text-decoration:none;color:#26364b;box-shadow:0 3px 10px #1d35540b}
-.ico{width:42px;height:42px;border-radius:14px;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;background:#f2f5f9;color:#24415f;font-weight:800;font-size:15px;overflow:hidden}.ico svg{width:27px;height:27px;display:block}.site{transition:transform .16s ease,box-shadow .16s ease}.site:active{transform:scale(.96)}.ico.youtube{background:#fff0f0}.ico.whatsapp{background:#e9f9ef}.ico.facebook{background:#edf4ff}.ico.gmail{background:#fff5f2}.ico.tiktok{background:#f0f1f3}.ico.instagram{background:#fff0f6}.ico.wikipedia{background:#f0f2f5}.ico.chatgpt{background:#e8f7f4}
-.site span{font-size:11px;font-weight:600}.tools{display:grid;grid-template-columns:1fr 1fr;gap:11px}
-.tool{display:flex;align-items:center;gap:12px;padding:15px 13px;background:#fff;border:1px solid #e8edf3;border-radius:15px;text-decoration:none;color:#203148;min-height:76px;box-shadow:0 3px 10px #1d35540b}
-.tool .ico{flex:none;margin:0;width:39px;height:39px;background:#fff0e9;color:#c94c2d}
-.tool b{display:block;font-size:13px;margin-bottom:4px}.tool small{font-size:10px;color:#8793a2}
-.tip{margin-top:22px;padding:17px;border-radius:16px;background:#e8eff7;color:#29415c}.tip b{font-size:13px}
-.tip p{font-size:12px;line-height:1.5;margin:6px 0 0;color:#61758c}
-footer{text-align:center;color:#9aa6b4;font-size:11px;padding:5px 0 18px}a:active,button:active{opacity:.75}
-.news-head{display:flex;align-items:center;justify-content:space-between;margin:26px 2px 13px}.news-head h2{display:flex;align-items:center;gap:8px}.live-dot{width:8px;height:8px;border-radius:50%;background:#e65342;display:inline-block;box-shadow:0 0 0 4px #e653421c}.refresh-news{border:0;background:#fff0e9;color:#c94c2d;border-radius:10px;padding:8px 11px;font-weight:700;font-size:11px}.news-filters{display:flex;gap:8px;margin:0 0 12px}.news-filter{border:1px solid #e3e9f0;background:#fff;color:#5c6d80;border-radius:20px;padding:8px 14px;font-size:11px;font-weight:700}.news-filter.active{background:#172b45;color:#fff;border-color:#172b45}.news-list{display:grid;gap:14px}.news-card{display:block;overflow:hidden;background:#fff;border:1px solid #e5ebf2;border-radius:18px;text-decoration:none;color:#203148;box-shadow:0 5px 18px #1d355410;transition:transform .16s ease}.news-card:active{transform:scale(.985)}.news-image-wrap{height:174px;position:relative;background:linear-gradient(135deg,#172b45,#42617f);overflow:hidden}.news-image{width:100%;height:100%;display:block;object-fit:cover}.news-image-fallback{height:100%;display:flex;align-items:center;justify-content:center;color:#dce8f5;font-size:38px;background:radial-gradient(circle at 75% 25%,#e5683d55,transparent 38%),linear-gradient(135deg,#14253c,#355777)}.news-image-label{position:absolute;left:12px;bottom:11px;background:#101a2bd9;color:#fff;padding:6px 9px;border-radius:7px;font-size:9px;font-weight:700;letter-spacing:1px}.news-content{padding:13px 14px 15px}.news-meta{display:flex;gap:7px;align-items:center;color:#e65b35;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}.news-card b{font-size:14px;line-height:1.45;display:block}.news-time{font-size:10px;color:#8793a2;margin-top:9px;display:block}.news-state{padding:17px;text-align:center;background:#fff;border:1px solid #e8edf3;border-radius:14px;color:#8290a2;font-size:12px;line-height:1.5}
-body.dark{background:#101a2b;color:#e8eef6}body.dark h2{color:#e8eef6}body.dark .muted,body.dark .tool small{color:#a8b6c8}body.dark .site,body.dark .tool,body.dark .news-card,body.dark .news-state{background:#1a2a40;color:#e8eef6;border-color:#30445e;box-shadow:none}body.dark .ico{background:#263a54;color:#e8eef6}body.dark .tip{background:#20334c;color:#e8eef6}body.dark .tip p{color:#b7c5d7}body.dark .news-filter{background:#1a2a40;color:#d9e3ef;border-color:#30445e}body.dark .news-filter.active{background:#e5683d;color:#fff;border-color:#e5683d}body.dark .refresh-news{background:#3a2c2a;color:#ffb39a}body.dark .news-time{color:#a8b6c8}body.dark .search{background:#1a2a40}body.dark .search input{color:#e8eef6}body.dark .search input::placeholder{color:#a8b6c8}body.dark .tool .ico{background:#3a2c2a;color:#ffb39a}@media(prefers-color-scheme:dark){body.system{background:#101a2b;color:#e8eef6}body.system h2{color:#e8eef6}body.system .muted,body.system .tool small{color:#a8b6c8}body.system .site,body.system .tool,body.system .news-card,body.system .news-state{background:#1a2a40;color:#e8eef6;border-color:#30445e;box-shadow:none}body.system .tip{background:#20334c;color:#e8eef6}body.system .tip p{color:#b7c5d7}body.system .news-filter{background:#1a2a40;color:#d9e3ef;border-color:#30445e}body.system .news-filter.active{background:#e5683d;color:#fff;border-color:#e5683d}body.system .search{background:#1a2a40}body.system .search input{color:#e8eef6}}
-</style></head><body class="${themeClass}">
-<section class="hero"><div class="brand">FOX BROWSER</div><h1>Browse beyond<br>the ordinary.</h1>
-<p class="sub">A simpler, faster place to explore the web.</p>
-<form class="search" action="${searchEngineBaseUrl()}" method="get">
-<input name="${searchEngineQueryParameter()}" type="search" placeholder="Search or enter a website" autocomplete="off"><button type="submit">Search</button></form></section>
-<main><div class="section"><h2>Quick access</h2><span class="muted">Your favourite places</span></div>
-<div class="sites">
-<a class="site" href="https://www.youtube.com"><div class="ico youtube"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="9" width="42" height="30" rx="9" fill="#FF0033"/><path d="M20 16.5v15L33 24z" fill="#fff"/></svg></div><span>YouTube</span></a>
-<a class="site" href="https://web.whatsapp.com"><div class="ico whatsapp"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#25D366" d="M24 4a19 19 0 0 0-16.4 28.6L5 43l10.7-2.5A19 19 0 1 0 24 4z"/><path fill="#fff" d="M18.2 14.8c-.5-1.1-1-1.1-1.5-1.1h-1.2c-.4 0-1.1.2-1.7.9s-2.2 2.1-2.2 5.1 2.2 5.9 2.5 6.3 4.3 6.9 10.6 9.4c5.2 2 6.3 1.6 7.4 1.5s3.5-1.4 4-2.8.5-2.6.3-2.8-.6-.4-1.3-.8l-4-1.9c-.5-.2-.9-.3-1.3.3s-1.5 1.9-1.9 2.3-.7.5-1.3.2a16 16 0 0 1-4.7-2.9 17.5 17.5 0 0 1-3.2-4c-.3-.6 0-.9.2-1.2l.9-1.1c.3-.4.4-.7.6-1.1s.1-.8 0-1.1z"/></svg></div><span>WhatsApp</span></a>
-<a class="site" href="https://www.facebook.com"><div class="ico facebook"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#1877F2" d="M24 4a20 20 0 1 0 2.8 39.8V28h-5v-5.8h5v-4.3c0-5 3-7.8 7.5-7.8 2.1 0 4.3.4 4.3.4v4.8h-2.4c-2.4 0-3.2 1.5-3.2 3.1v3.8h5.4l-.9 5.8H33v15.8A20 20 0 0 0 24 4z"/></svg></div><span>Facebook</span></a>
-<a class="site" href="https://mail.google.com"><div class="ico gmail"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M6 13v25h7V20z"/><path fill="#34A853" d="M35 20v18h7V13z"/><path fill="#EA4335" d="M6 13l3-3c1.5-1.5 3.8-1.5 5.4-.2L24 19l9.6-9.2c1.6-1.3 3.9-1.3 5.4.2l3 3-18 17z"/><path fill="#C5221F" d="M6 13l7 7v18H6z"/><path fill="#FBBC04" d="M35 20l7-7v25h-7z"/></svg></div><span>Gmail</span></a>
-<a class="site" href="https://www.tiktok.com"><div class="ico tiktok"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#25F4EE" d="M28 5h7c.4 4.2 2.7 7.2 7 8v7c-3.1-.1-6.1-1.2-8.5-3.1v13.5c0 7.3-5.4 12.1-12.1 12.1A11.4 11.4 0 0 1 10 31.1c0-6.4 5.2-11.4 11.8-11.4.8 0 1.6.1 2.4.3v7.3a5.4 5.4 0 1 0 3.8 5.2z"/><path fill="#FE2C55" d="M25 8h7c.4 4.2 2.7 7.2 7 8v7c-3.1-.1-6.1-1.2-8.5-3.1v13.5c0 7.3-5.4 12.1-12.1 12.1-2.8 0-5.3-1-7.2-2.7 1.8 1 3.8 1.5 5.8 1.5 6.7 0 12.1-4.8 12.1-12.1V18.7c-2.4-1.9-3.7-4.7-4.1-8.7z"/><path fill="#111" d="M25 5h7c.4 4.2 2.7 7.2 7 8v7c-3.1-.1-6.1-1.2-8.5-3.1v13.5c0 7.3-5.4 12.1-12.1 12.1A11.4 11.4 0 0 1 7 31.1c0-6.4 5.2-11.4 11.8-11.4.8 0 1.6.1 2.4.3v7.3a5.4 5.4 0 1 0 3.8 5.2z"/></svg></div><span>TikTok</span></a>
-<a class="site" href="https://www.instagram.com"><div class="ico instagram"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="ig" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#FFB02E"/><stop offset=".5" stop-color="#F02D75"/><stop offset="1" stop-color="#7655D9"/></linearGradient></defs><rect x="5" y="5" width="38" height="38" rx="11" fill="url(#ig)"/><rect x="13" y="13" width="22" height="22" rx="7" fill="none" stroke="#fff" stroke-width="3"/><circle cx="24" cy="24" r="5.5" fill="none" stroke="#fff" stroke-width="3"/><circle cx="32" cy="16" r="2" fill="#fff"/></svg></div><span>Instagram</span></a>
-<a class="site" href="https://www.wikipedia.org"><div class="ico wikipedia"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#fff" stroke="#30363d" stroke-width="2"/><path fill="#30363d" d="M8 17h9v2h-2l4 12 4-12h-2v-2h9v2h-2l4 12 4-12h-2v-2h6v2h-2l-7 17h-2l-5-13-5 13h-2l-7-17h-2z"/></svg></div><span>Wikipedia</span></a>
-<a class="site" href="https://chatgpt.com"><div class="ico chatgpt"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="none" stroke="#0D8B79" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" d="M24 7a9 9 0 0 1 8.8 7.2 9 9 0 0 1 7.1 12.5 9 9 0 0 1-5.1 11.8A9 9 0 0 1 22 42a9 9 0 0 1-10.4-7.1 9 9 0 0 1-3.1-13.8A9 9 0 0 1 17 9.4 9 9 0 0 1 24 7z"/><path fill="none" stroke="#0D8B79" stroke-width="3" stroke-linecap="round" d="M24 15v18m-8-13 16 9M16 29l16-9"/></svg></div><span>ChatGPT</span></a>
-</div><div class="news-head"><h2><span class="live-dot"></span>Top Stories</h2><button class="refresh-news" onclick="setFoxNewsLoading();window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div>
+*{box-sizing:border-box}body{margin:0;background:#f7f7fb;color:#19192f;font-family:Arial,sans-serif;-webkit-font-smoothing:antialiased}main{padding:14px 20px 30px;max-width:680px;margin:auto}
+.top-actions{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 25px}.action-icon{width:42px;height:42px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#19192f;font-size:25px}
+.brand{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 40px;min-height:75px}.brand img{width:68px;height:68px;object-fit:contain}.brand-name{font-size:29px;font-weight:750;letter-spacing:-1px}
+.sites{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:23px 8px;margin-bottom:34px}.site{min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:#19192f;text-align:center}
+.site-icon{width:76px;height:76px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 13px #1d25331b;border:1px solid #edf0f4;overflow:hidden;font-size:27px;font-weight:700;color:#27334a}.site-icon img{width:42px;height:42px;object-fit:contain}
+.site-label{font-size:12px;font-weight:650;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.add-icon{font-size:34px;font-weight:300}
+.protection{display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:100%;margin:0 auto 40px;padding:13px 23px;background:#fff;border-radius:30px;color:#39334f;font-size:14px;box-shadow:0 2px 12px #1d253308}.shield{color:#7757d8;font-size:21px}
+.section-title,.news-head h2{font-size:19px;font-weight:600;margin:0 0 14px;color:#222239}.continue-list{display:grid;gap:10px;margin-bottom:34px}
+.continue-card{display:flex;align-items:center;gap:13px;padding:10px;background:#fff;border:1px solid #eceef3;border-radius:15px;text-decoration:none;color:#25263a;box-shadow:0 2px 5px #1d25330d;min-height:72px;overflow:hidden}
+.favicon{width:42px;height:42px;flex:none;border-radius:10px;background:#f0f2f8;display:flex;align-items:center;justify-content:center;color:#53627a;font-size:18px;font-weight:700}.continue-text{min-width:0;flex:1}.continue-text b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.continue-text small{display:block;margin-top:5px;color:#7f8798;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty-continue{padding:18px;text-align:center;border:1px dashed #dfe3eb;border-radius:14px;color:#8991a1;font-size:12px;background:#fff}
+.news-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}.news-head h2{margin:0}.live-dot{width:8px;height:8px;border-radius:50%;background:#e65342;display:inline-block;margin-right:7px;box-shadow:0 0 0 4px #e653421c}
+.refresh-news{border:0;background:#fff;color:#6c56b5;border-radius:20px;padding:9px 13px;font-weight:650;font-size:11px;box-shadow:0 2px 8px #1d25330a}.news-filters{display:flex;gap:8px;margin:0 0 13px;overflow-x:auto}
+.news-filter{border:1px solid #e5e7ee;background:#fff;color:#626b7b;border-radius:20px;padding:8px 14px;font-size:11px;font-weight:650;white-space:nowrap}.news-filter.active{background:#25233e;color:#fff;border-color:#25233e}
+#news-updated{font-size:10px;color:#8790a0;margin:0 0 12px 2px}.news-list{display:grid;gap:13px}.news-card{display:block;overflow:hidden;background:#fff;border:1px solid #eceef3;border-radius:16px;text-decoration:none;color:#25263a;box-shadow:0 3px 12px #1d25330b}
+.news-image-wrap{height:158px;position:relative;background:linear-gradient(135deg,#25233e,#69748b);overflow:hidden}.news-image{width:100%;height:100%;display:block;object-fit:cover}.news-image-fallback{height:100%;display:flex;align-items:center;justify-content:center;color:#dce8f5;font-size:36px}
+.news-image-label{position:absolute;left:11px;bottom:10px;background:#17172dcc;color:#fff;padding:6px 9px;border-radius:7px;font-size:9px;font-weight:700;letter-spacing:.6px}.news-content{padding:13px 14px 15px}.news-meta{color:#755ac1;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.35px;margin-bottom:7px}.news-card b{font-size:14px;line-height:1.45;display:block}.news-time{font-size:10px;color:#8991a0;margin-top:8px;display:block}.news-state{padding:17px;text-align:center;background:#fff;border:1px solid #eceef3;border-radius:14px;color:#8790a0;font-size:12px;line-height:1.5}
+footer{text-align:center;color:#9aa1ae;font-size:10px;padding:26px 0 12px}
+body.dark{background:#111827;color:#edf1f8}body.dark .brand-name,body.dark .action-icon,body.dark .site,body.dark .section-title,body.dark .news-head h2{color:#edf1f8}body.dark .site-icon,body.dark .protection,body.dark .continue-card,body.dark .empty-continue,body.dark .news-card,body.dark .news-state,body.dark .news-filter,body.dark .refresh-news{background:#1d293b;color:#edf1f8;border-color:#334155;box-shadow:none}body.dark .continue-text small,body.dark .news-time,body.dark #news-updated{color:#aab5c5}body.dark .news-filter.active{background:#755ac1;border-color:#755ac1}
+@media(prefers-color-scheme:dark){body.system{background:#111827;color:#edf1f8}body.system .brand-name,body.system .action-icon,body.system .site,body.system .section-title,body.system .news-head h2{color:#edf1f8}body.system .site-icon,body.system .protection,body.system .continue-card,body.system .empty-continue,body.system .news-card,body.system .news-state,body.system .news-filter,body.system .refresh-news{background:#1d293b;color:#edf1f8;border-color:#334155;box-shadow:none}body.system .continue-text small,body.system .news-time,body.system #news-updated{color:#aab5c5}body.system .news-filter.active{background:#755ac1;border-color:#755ac1}}
+@media(max-width:370px){main{padding-left:14px;padding-right:14px}.site-icon{width:66px;height:66px}.brand img{width:60px;height:60px}.brand-name{font-size:26px}}
+</style></head><body class="%THEME%">
+<main>
+<div class="top-actions"><a class="action-icon" href="fox://bookmarks" aria-label="Bookmarks">▤</a><span class="action-icon" aria-hidden="true">♧</span></div>
+<div class="brand"><img src="file:///android_res/drawable/fox_browser_generated.jpg" alt="Fox Browser"><span class="brand-name">Fox Browser</span></div>
+<div class="sites" id="fox-shortcuts">
+<a class="site" href="https://www.google.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=google.com&sz=96" alt=""></div><span class="site-label">Google</span></a>
+<a class="site" href="https://www.wikipedia.org"><div class="site-icon"><span style="font-family:Georgia;font-size:35px;font-weight:400">W</span></div><span class="site-label">Wikipedia</span></a>
+<a class="site" href="https://www.youtube.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=youtube.com&sz=96" alt=""></div><span class="site-label">YouTube</span></a>
+<a class="site" href="https://www.whatsapp.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=whatsapp.com&sz=96" alt=""></div><span class="site-label">WhatsApp</span></a>
+<a class="site" href="https://www.facebook.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=facebook.com&sz=96" alt=""></div><span class="site-label">Facebook</span></a>
+<a class="site" href="https://www.instagram.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=instagram.com&sz=96" alt=""></div><span class="site-label">Instagram</span></a>
+<a class="site" href="https://www.tiktok.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=tiktok.com&sz=96" alt=""></div><span class="site-label">TikTok</span></a>
+<a class="site" href="https://chatgpt.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=chatgpt.com&sz=96" alt=""></div><span class="site-label">ChatGPT</span></a>
+</div>
+<div class="protection"><span class="shield">♢</span><span>You're protected</span></div>
+<section><h2 class="section-title">Continue</h2><div class="continue-list" id="fox-continue"><div class="empty-continue">Your recently visited pages will appear here.</div></div></section>
+<section><div class="news-head"><h2><span class="live-dot"></span>Latest news</h2><button class="refresh-news" onclick="setFoxNewsLoading();window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div>
 <div class="news-filters"><button class="news-filter active" onclick="filterFoxNews('All',this)">All</button><button class="news-filter" onclick="filterFoxNews('Nigeria',this)">🇳🇬 Nigeria</button><button class="news-filter" onclick="filterFoxNews('World',this)">🌍 World</button></div>
-<div id="news-updated" style="font-size:10px;color:#8793a2;margin:0 0 12px 2px">Loading saved headlines…</div>
-<div id="fox-news-list" class="news-list"><div class="news-state">Loading headlines…</div></div>
-<div class="section" style="margin-top:27px"><h2>Your browser tools</h2><span class="muted">Manage your browsing</span></div>
-<div class="tools">
-<a class="tool" href="fox://bookmarks"><div class="ico">★</div><div><b>Bookmarks</b><small>Saved websites</small></div></a>
-<a class="tool" href="fox://history"><div class="ico">◷</div><div><b>History</b><small>Recently visited</small></div></a>
-<a class="tool" href="fox://downloads"><div class="ico">↓</div><div><b>Downloads</b><small>Your downloaded files</small></div></a>
-<a class="tool" href="fox://home"><div class="ico">⌂</div><div><b>New tab</b><small>Start a fresh page</small></div></a>
-</div><div class="tip"><b>Make the web yours</b><p>Save useful pages with ★ Save. Find them anytime in Bookmarks, or revisit pages from your History.</p></div></main>
-<footer>FOX BROWSER · Made for everyday browsing</footer>
+<div id="news-updated">Loading saved headlines…</div><div id="fox-news-list" class="news-list"><div class="news-state">Loading headlines…</div></div></section>
+<footer>FOX BROWSER · Made for everyday browsing</footer></main>
 <script>
-function setFoxNewsLoading(){const el=document.getElementById('news-updated');if(el)el.textContent='Checking for fresh headlines…';}
+function setFoxNewsLoading(){const e=document.getElementById('news-updated');if(e)e.textContent='Checking for fresh headlines…'}
+function host(u){try{return new URL(u).hostname.replace(/^www\\./,'')}catch(e){return u}}
+function renderContinue(items){const el=document.getElementById('fox-continue');if(!el)return;el.innerHTML='';if(!items||!items.length){el.innerHTML='<div class="empty-continue">Your recently visited pages will appear here.</div>';return}items.slice(0,5).forEach(item=>{const a=document.createElement('a');a.className='continue-card';a.href=item.url;const icon=document.createElement('div');icon.className='favicon';icon.textContent=(host(item.url).charAt(0)||'W').toUpperCase();const box=document.createElement('div');box.className='continue-text';const title=document.createElement('b');title.textContent=item.title||host(item.url);const url=document.createElement('small');url.textContent=host(item.url);box.append(title,url);a.append(icon,box);el.appendChild(a)})}
+try{renderContinue(JSON.parse(__RECENT__));}catch(e){}
+function addShortcut(){let u=prompt('Enter website address (for example, https://example.com)');if(!u)return;u=u.trim();if(!/^https?:\\/\\//i.test(u))u='https://'+u;try{new URL(u)}catch(e){alert('Please enter a valid website address.');return}const name=prompt('Name this shortcut',host(u))||host(u);let saved=JSON.parse(localStorage.getItem('fox_custom_shortcuts')||'[]');saved.push({url:u,title:name.trim()||host(u)});localStorage.setItem('fox_custom_shortcuts',JSON.stringify(saved));renderCustom()}
+function renderCustom(){const grid=document.getElementById('fox-shortcuts');if(!grid)return;let saved=[];try{saved=JSON.parse(localStorage.getItem('fox_custom_shortcuts')||'[]')}catch(e){}grid.querySelectorAll('.custom-shortcut').forEach(n=>n.remove());saved.slice(0,8).forEach(item=>{const a=document.createElement('a');a.className='site custom-shortcut';a.href=item.url;const icon=document.createElement('div');icon.className='site-icon';icon.textContent=(item.title.charAt(0)||'W').toUpperCase();const label=document.createElement('span');label.className='site-label';label.textContent=item.title;a.append(icon,label);grid.insertBefore(a,grid.lastElementChild)})}
+const add=document.createElement('a');add.className='site';add.href='#';add.onclick=e=>{e.preventDefault();addShortcut()};const ai=document.createElement('div');ai.className='site-icon add-icon';ai.textContent='+';const al=document.createElement('span');al.className='site-label';al.textContent='Add shortcut';add.append(ai,al);document.getElementById('fox-shortcuts').appendChild(add);renderCustom();
 window.foxNewsItems=[];window.foxNewsRegion='All';
-function filterFoxNews(region,button){window.foxNewsRegion=region;document.querySelectorAll('.news-filter').forEach(b=>b.classList.remove('active'));if(button)button.classList.add('active');renderFoxNews(window.foxNewsItems);}
-setInterval(()=>{if(window.FoxNews)window.FoxNews.refresh();},60000);
-function renderFoxNews(items){
- const el=document.getElementById('fox-news-list');if(!el)return;
- if(!items||!items.length){if(!el.children.length)el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return;}
- window.foxNewsItems=items;
- const visible=window.foxNewsRegion==='All'?items:items.filter(item=>(item.region||'World')===window.foxNewsRegion);
- el.innerHTML='';
- const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Updated '+new Date().toLocaleTimeString();
- if(!visible.length){el.innerHTML='<div class="news-state">No '+window.foxNewsRegion+' headlines are available right now. Try Refresh.</div>';return;}
- visible.slice(0,12).forEach(item=>{
-  const card=document.createElement('a');card.className='news-card';card.href='#';card.addEventListener('click',event=>{event.preventDefault();if(window.FoxNews)window.FoxNews.openArticle(item.url||'',item.title||'',item.source||'World News',item.published||'',item.image||'');});
-  const imageWrap=document.createElement('div');imageWrap.className='news-image-wrap';
-  if(item.image){
-   const img=document.createElement('img');img.className='news-image';img.src=item.image;img.alt=item.title||'News photograph';img.loading='lazy';img.referrerPolicy='no-referrer';
-   img.onerror=()=>{imageWrap.innerHTML='<div class="news-image-fallback">🌍</div>';};
-   imageWrap.appendChild(img);
-  }else{imageWrap.innerHTML='<div class="news-image-fallback">🌍</div>';}
-  const imageLabel=document.createElement('span');imageLabel.className='news-image-label';imageLabel.textContent=(item.region||'World').toUpperCase()+' NEWS';imageWrap.appendChild(imageLabel);
-  const content=document.createElement('div');content.className='news-content';
-  const meta=document.createElement('div');meta.className='news-meta';meta.textContent=(item.region==='Nigeria'?'🇳🇬 Nigeria · ':'🌍 World · ')+(item.source||'News');
-  const title=document.createElement('b');title.textContent=item.title||'News update';
-  const time=document.createElement('span');time.className='news-time';time.textContent=item.published||'Latest update';
-  content.append(meta,title,time);card.append(imageWrap,content);el.appendChild(card);
- });
-}
-try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFoxNews(cached);const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Saved headlines · refreshing now';}}catch(e){}
+function filterFoxNews(region,button){window.foxNewsRegion=region;document.querySelectorAll('.news-filter').forEach(b=>b.classList.remove('active'));if(button)button.classList.add('active');renderFoxNews(window.foxNewsItems)}
+setInterval(()=>{if(window.FoxNews)window.FoxNews.refresh()},60000);
+function renderFoxNews(items){const el=document.getElementById('fox-news-list');if(!el)return;if(!items||!items.length){if(!el.children.length)el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return}window.foxNewsItems=items;const visible=window.foxNewsRegion==='All'?items:items.filter(item=>(item.region||'World')===window.foxNewsRegion);el.innerHTML='';const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Updated '+new Date().toLocaleTimeString();if(!visible.length){el.innerHTML='<div class="news-state">No '+window.foxNewsRegion+' headlines are available right now. Try Refresh.</div>';return}visible.slice(0,12).forEach(item=>{const card=document.createElement('a');card.className='news-card';card.href='#';card.addEventListener('click',e=>{e.preventDefault();if(window.FoxNews)window.FoxNews.openArticle(item.url||'',item.title||'',item.source||'World News',item.published||'',item.image||'')});const wrap=document.createElement('div');wrap.className='news-image-wrap';if(item.image){const img=document.createElement('img');img.className='news-image';img.src=item.image;img.alt=item.title||'News photograph';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>{wrap.innerHTML='<div class="news-image-fallback">🌍</div>'};wrap.appendChild(img)}else wrap.innerHTML='<div class="news-image-fallback">🌍</div>';const tag=document.createElement('span');tag.className='news-image-label';tag.textContent=(item.region||'World').toUpperCase()+' NEWS';wrap.appendChild(tag);const content=document.createElement('div');content.className='news-content';const meta=document.createElement('div');meta.className='news-meta';meta.textContent=(item.region==='Nigeria'?'🇳🇬 Nigeria · ':'🌍 World · ')+(item.source||'News');const title=document.createElement('b');title.textContent=item.title||'News update';const time=document.createElement('span');time.className='news-time';time.textContent=item.published||'Latest update';content.append(meta,title,time);card.append(wrap,content);el.appendChild(card)})}
+try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(cached);const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Saved headlines · refreshing now'}}catch(e){}
 </script></body></html>
-    """.trimIndent().replace("__CACHED_NEWS__", JSONObject.quote(cachedNews))
+        """.trimIndent()
+            .replace("%THEME%", themeClass)
+            .replace("__CACHED__", JSONObject.quote(cachedNews))
+            .replace("__RECENT__", JSONObject.quote(recent.toString()))
     }
 
 
