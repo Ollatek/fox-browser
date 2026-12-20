@@ -100,7 +100,8 @@ class SettingsActivity : ComponentActivity() {
         row("▦", "Tabs and tab groups", "Tab management", "Manage inactive tabs and tab group preferences.") {
             startActivity(Intent(this, TabsAndGroupsActivity::class.java))
         }
-        row("♧", "Notifications", "Browser notifications", "Manage Fox Browser notification permission in Android.") { openAppNotifications() }
+        toggleRow("📰", "Latest news alerts", "Get new headlines in your phone notification panel. Checks for fresh news about every 30 minutes.", FoxNewsNotificationWorker.KEY_ENABLED)
+        row("♧", "Notification permissions", "Android notification settings", "Allow or manage Fox Browser notifications on your phone.") { openAppNotifications() }
         row("◐", "Appearance", BrowserPrefs.theme(this), "Choose a light, dark or system theme.") {
             choose("Appearance", themes, BrowserPrefs.theme(this)) { selected -> BrowserPrefs.setTheme(this, selected); finish() }
         }
@@ -229,13 +230,42 @@ class SettingsActivity : ComponentActivity() {
             isChecked = getSharedPreferences("fox_browser_settings", MODE_PRIVATE).getBoolean(key, false)
             setOnCheckedChangeListener { _, checked ->
                 getSharedPreferences("fox_browser_settings", MODE_PRIVATE).edit().putBoolean(key, checked).apply()
-                Toast.makeText(this@SettingsActivity,
-                    if (checked) "Preference enabled" else "Preference disabled",
-                    Toast.LENGTH_SHORT).show()
+                if (key == FoxNewsNotificationWorker.KEY_ENABLED) {
+                    if (checked && Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NEWS_NOTIFICATION_PERMISSION)
+                    } else if (checked) {
+                        FoxNewsNotificationWorker.schedule(this@SettingsActivity)
+                        Toast.makeText(this@SettingsActivity, "News alerts enabled", Toast.LENGTH_SHORT).show()
+                    } else {
+                        FoxNewsNotificationWorker.cancel(this@SettingsActivity)
+                        Toast.makeText(this@SettingsActivity, "News alerts disabled", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Toast.makeText(this@SettingsActivity,
+                        if (checked) "Preference enabled" else "Preference disabled",
+                        Toast.LENGTH_SHORT).show()
+                }
             }
         }
         item.addView(toggle)
         contentView.addView(item, margins(bottom = 8))
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_NEWS_NOTIFICATION_PERMISSION) {
+            val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                FoxNewsNotificationWorker.schedule(this)
+                Toast.makeText(this, "News alerts enabled", Toast.LENGTH_SHORT).show()
+            } else {
+                getSharedPreferences("fox_browser_settings", MODE_PRIVATE).edit()
+                    .putBoolean(FoxNewsNotificationWorker.KEY_ENABLED, false).apply()
+                Toast.makeText(this, "Allow notifications to receive news alerts", Toast.LENGTH_LONG).show()
+                render()
+            }
+        }
     }
 
     private fun info(title: String, message: String) {
@@ -261,4 +291,8 @@ class SettingsActivity : ComponentActivity() {
         }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val REQUEST_NEWS_NOTIFICATION_PERMISSION = 8201
+    }
 }
