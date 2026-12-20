@@ -18,9 +18,9 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import android.app.Activity
 
-class SettingsActivity : ComponentActivity() {
+class SettingsActivity : Activity() {
     private val engines = arrayOf("Google", "Bing", "DuckDuckGo", "Yahoo")
     private val themes = arrayOf("System", "Light", "Dark")
     private val navy = 0xFF0D1727.toInt()
@@ -252,7 +252,7 @@ class SettingsActivity : ComponentActivity() {
         contentView.addView(item, margins(bottom = 8))
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_NEWS_NOTIFICATION_PERMISSION) {
             val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
