@@ -8,6 +8,8 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -96,6 +98,10 @@ class FoxAccountActivity:ComponentActivity(){
     private lateinit var panel:LinearLayout;private lateinit var status:TextView
     private lateinit var name:EditText;private lateinit var email:EditText;private lateinit var password:EditText
     private var signup=false
+    private lateinit var resendButton:Button
+    private val mainHandler=Handler(Looper.getMainLooper())
+    private var resendSeconds=0
+    private val resendTicker=object:Runnable{override fun run(){if(resendSeconds>0){resendSeconds--;updateResendButton();if(resendSeconds>0)mainHandler.postDelayed(this,1000)}else updateResendButton()}}
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=navy;window.navigationBarColor=navy;if(!callback(intent)){render();checkSession()}}
     override fun onNewIntent(i:Intent){super.onNewIntent(i);setIntent(i);callback(i)}
     private fun callback(i:Intent):Boolean{
@@ -122,6 +128,8 @@ class FoxAccountActivity:ComponentActivity(){
         panel.addView(name);panel.addView(email);panel.addView(password)
         val primary=Button(this).apply{text="Sign in";setTextColor(Color.WHITE);setBackgroundColor(orange);setOnClickListener{submit()}}
         panel.addView(primary,lp(12))
+        resendButton=Button(this).apply{text="Resend confirmation email";visibility=View.GONE;isEnabled=false;setOnClickListener{resendConfirmation()}}
+        panel.addView(resendButton,lp(4))
         panel.addView(TextView(this).apply{text="New to Fox? Create an account";gravity=Gravity.CENTER;setTextColor(navy);setPadding(0,dp(16),0,dp(16));setOnClickListener{signup=!signup;name.visibility=if(signup)View.VISIBLE else View.GONE;primary.text=if(signup)"Create account" else "Sign in";(this as TextView).text=if(signup)"Already registered? Sign in" else "New to Fox? Create an account";status.text=""}})
         panel.addView(TextView(this).apply{text="OR";gravity=Gravity.CENTER;textSize=11f;setTextColor(0xFF8290A2.toInt());setPadding(0,dp(5),0,dp(10))})
         panel.addView(Button(this).apply{text="Continue with Google";setOnClickListener{try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(FoxAuth.google(this@FoxAccountActivity))))}catch(e:Exception){status.text=e.message}}})
@@ -138,10 +146,10 @@ class FoxAccountActivity:ComponentActivity(){
         pool.execute{try{
             val result=if(signup)FoxAuth.signup(this,e,pw,n) else FoxAuth.call("token?grant_type=password",JSONObject().put("email",e).put("password",pw))
             if(result.has("access_token"))Vault(this).save(result)
-            runOnUiThread{if(result.has("access_token"))signedIn() else status.text="Confirmation email requested. Open the link on this device and choose Fox Browser when prompted to finish setting up your account."}
+            runOnUiThread{if(result.has("access_token"))signedIn() else {status.text="We’ve requested a confirmation email for $e. Delivery may take a little time. Check your Inbox, Spam and Promotions folders. Open the link on this device and choose Fox Browser to finish setting up your account.";resendButton.visibility=View.VISIBLE;startResendCooldown(60)}}
         }catch(x:Exception){runOnUiThread{status.text=x.message?: "Could not complete sign-in."}}}
     }
-    private fun checkSession(){status.text="Checking account…";pool.execute{val s=FoxAuth.refresh(this);runOnUiThread{if(s!=null)signedIn()else status.text="Sign in or create a Fox account to get started."}}}
+    private fun resendConfirmation(){\n        val e=email.text.toString().trim()\n        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()){status.text="Enter the email address you used to create your account.";return}\n        resendButton.isEnabled=false;resendButton.text="Sending…";status.text="Requesting another confirmation email…"\n        pool.execute{try{FoxAuth.call("resend?type=signup&redirect_to=${Uri.encode(FoxAuth.redirect)}",JSONObject().put("type","signup").put("email",e));runOnUiThread{status.text="A new confirmation email has been requested. Check your Inbox, Spam and Promotions folders.";startResendCooldown(60)}}catch(x:Exception){runOnUiThread{status.text=x.message?:"Could not request another email. Please try again.";resendButton.isEnabled=true;resendButton.text="Resend confirmation email"}}}\n    }\n    private fun startResendCooldown(seconds:Int){resendSeconds=seconds;mainHandler.removeCallbacks(resendTicker);updateResendButton();mainHandler.postDelayed(resendTicker,1000)}\n    private fun updateResendButton(){if(!::resendButton.isInitialized)return;resendButton.isEnabled=resendSeconds==0;resendButton.text=if(resendSeconds>0)"Resend available in ${resendSeconds}s" else "Resend confirmation email"}\n    override fun onDestroy(){mainHandler.removeCallbacks(resendTicker);pool.shutdown();super.onDestroy()}\n    private fun checkSession(){status.text="Checking account…";pool.execute{val s=FoxAuth.refresh(this);runOnUiThread{if(s!=null)signedIn()else status.text="Sign in or create a Fox account to get started."}}}
     private fun signedIn(){
         val s=Vault(this).read();panel.removeAllViews()
         val meta=s?.optJSONObject("user_metadata") ?: JSONObject()
