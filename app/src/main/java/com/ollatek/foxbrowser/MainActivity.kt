@@ -2,6 +2,7 @@ package com.ollatek.foxbrowser
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.speech.RecognizerIntent
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.ClipData
@@ -71,6 +72,8 @@ class MainActivity : ComponentActivity() {
     private var activeTabId = -1
 
     private lateinit var addressBar: EditText
+    private var topTabCounter: TextView? = null
+    private val voiceSearchRequestCode = 7401
     private lateinit var progressBar: ProgressBar
     private lateinit var pageTitle: TextView
     private lateinit var tabStrip: LinearLayout
@@ -146,99 +149,102 @@ class MainActivity : ComponentActivity() {
         }
 
         val topArea = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(6), dp(16), dp(6))
-            setBackgroundColor(navy)
-        }
-
-        val brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(8), dp(10), dp(8))
+            setBackgroundColor(canvas)
         }
-        val brandMark = ImageView(this).apply {
-            setImageResource(R.drawable.fox_browser_generated)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            adjustViewBounds = true
-            layoutParams = LinearLayout.LayoutParams(dp(56), dp(56)).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                rightMargin = dp(10)
+
+        val searchContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Color.rgb(230, 231, 236), 32)
+            setPadding(dp(5), 0, dp(7), 0)
+            elevation = dp(1).toFloat()
+        }
+
+        val engineButton = TextView(this).apply {
+            text = when (BrowserPrefs.searchEngine(this@MainActivity)) {
+                "Bing" -> "ⓑ"
+                "DuckDuckGo" -> "🦆"
+                "Yahoo" -> "Y!"
+                else -> "G"
             }
-            contentDescription = "Fox Browser logo"
-        }
-        val brandText = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        brandText.addView(TextView(this).apply {
-            text = "FOX BROWSER"
-            textSize = 15f
-            letterSpacing = 1.3f
-            setTextColor(Color.WHITE)
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        })
-        brandText.addView(TextView(this).apply {
-            text = "Browse beyond the ordinary"
-            textSize = 10f
-            setTextColor(0xFF9EADC0.toInt())
-        })
-        val menuTop = TextView(this).apply {
-            text = "⋮"
-            textSize = 27f
+            textSize = 21f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setPadding(dp(12), 0, dp(2), 0)
-            setOnClickListener { showBrowserMenu() }
-        }
-        brandRow.addView(brandMark)
-        brandRow.addView(brandText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        brandRow.addView(menuTop)
-        topArea.addView(brandRow)
-
-        // Signed-in account shortcut, shown in the browser's top home/header area.
-        val accountRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(9), dp(7), dp(12), dp(7))
-            background = rounded(navySoft, 18)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { startActivity(Intent(this@MainActivity, FoxAccountActivity::class.java)) }
-        }
-        accountAvatar = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(0xFFF56937.toInt())
+            setTextColor(when (BrowserPrefs.searchEngine(this@MainActivity)) {
+                "Bing" -> 0xFF1683D8.toInt()
+                "DuckDuckGo" -> 0xFFDE6B32.toInt()
+                "Yahoo" -> 0xFF6001D2.toInt()
+                else -> 0xFF4285F4.toInt()
+            })
+            background = rounded(Color.WHITE, 28)
+            setOnClickListener {
+                val engines = arrayOf("Google", "Bing", "DuckDuckGo", "Yahoo")
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Choose search engine")
+                    .setSingleChoiceItems(engines, engines.indexOf(BrowserPrefs.searchEngine(this@MainActivity)).coerceAtLeast(0)) { dialog, which ->
+                        BrowserPrefs.setSearchEngine(this@MainActivity, engines[which])
+                        text = when (engines[which]) { "Bing" -> "ⓑ"; "DuckDuckGo" -> "🦆"; "Yahoo" -> "Y!"; else -> "G" }
+                        setTextColor(when (engines[which]) { "Bing" -> 0xFF1683D8.toInt(); "DuckDuckGo" -> 0xFFDE6B32.toInt(); "Yahoo" -> 0xFF6001D2.toInt(); else -> 0xFF4285F4.toInt() })
+                        dialog.dismiss()
+                    }.setNegativeButton("Cancel", null).show()
             }
-            clipToOutline = true
-            setImageResource(android.R.drawable.sym_def_app_icon)
-            contentDescription = "Fox account profile photo"
         }
-        accountRow.addView(accountAvatar, LinearLayout.LayoutParams(dp(34), dp(34)))
-        accountLabel = TextView(this).apply {
-            text = "Sign in to Fox"
-            textSize = 12f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            setPadding(dp(10), 0, 0, 0)
-            maxLines = 1
-        }
-        accountRow.addView(accountLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        accountRow.addView(TextView(this).apply {
-            text = "›"
-            textSize = 22f
-            setTextColor(0xFFB7C4D5.toInt())
-        })
-        topArea.addView(accountRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(8)
-        })
+        searchContainer.addView(engineButton, LinearLayout.LayoutParams(dp(46), dp(46)))
 
-        // Keep the address field as an internal controller; the visible search
-        // experience is provided by the Fox homepage, avoiding a duplicate bar.
         addressBar = EditText(this).apply {
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_GO
             setSelectAllOnFocus(true)
+            hint = "Search or enter address"
+            textSize = 16f
+            setTextColor(0xFF242536.toInt())
+            setHintTextColor(0xFF777A86.toInt())
+            setPadding(dp(10), 0, dp(4), 0)
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
+        searchContainer.addView(addressBar, LinearLayout.LayoutParams(0, dp(48), 1f))
+
+        val microphoneButton = TextView(this).apply {
+            text = "🎙"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF17172D.toInt())
+            setPadding(dp(7), 0, dp(7), 0)
+            contentDescription = "Voice search"
+            setOnClickListener { startVoiceSearch() }
+        }
+        searchContainer.addView(microphoneButton, LinearLayout.LayoutParams(dp(40), dp(48)))
+        topArea.addView(searchContainer, LinearLayout.LayoutParams(0, dp(54), 1f))
+
+        topTabCounter = TextView(this).apply {
+            text = "1"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF17172D.toInt())
+            background = rounded(Color.WHITE, 9, 0xFFB9BBC5.toInt())
+            setPadding(dp(9), 0, dp(9), 0)
+            setOnClickListener { showTabSwitcher() }
+            contentDescription = "Open tabs"
+        }
+        topArea.addView(topTabCounter, LinearLayout.LayoutParams(dp(42), dp(36)).apply {
+            leftMargin = dp(10)
+        })
+
+        val menuTop = TextView(this).apply {
+            text = "⋮"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF17172D.toInt())
+            setPadding(dp(8), 0, dp(2), 0)
+            setOnClickListener { showBrowserMenu() }
+            contentDescription = "Browser menu"
+        }
+        topArea.addView(menuTop, LinearLayout.LayoutParams(dp(34), dp(42)).apply {
+            leftMargin = dp(5)
+        })
 
         tabStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -314,8 +320,10 @@ class MainActivity : ComponentActivity() {
         browserBottomBar = bottomBar
         browserPageTitle = pageTitle
         root.addView(topArea)
+        tabHeader.visibility = View.GONE
         root.addView(tabHeader)
         root.addView(progressBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)))
+        pageTitle.visibility = View.GONE
         root.addView(pageTitle)
         pullToRefresh = SwipeRefreshLayout(this).apply {
             setColorSchemeColors(orange)
@@ -347,9 +355,9 @@ class MainActivity : ComponentActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(64)
         ))
 
-        window.statusBarColor = navy
-        window.navigationBarColor = navy
-        window.decorView.systemUiVisibility = 0
+        window.statusBarColor = canvas
+        window.navigationBarColor = canvas
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         root.setOnApplyWindowInsetsListener { view, insets ->
             view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
             insets
@@ -1332,6 +1340,31 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
         refreshTabStrip()
     }
 
+    private fun startVoiceSearch() {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, java.util.Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak what you want to search")
+            }
+            startActivityForResult(intent, voiceSearchRequestCode)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Voice search is not available on this device.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Android API; retained for broad device compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == voiceSearchRequestCode && resultCode == RESULT_OK) {
+            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                addressBar.setText(spoken)
+                loadFromAddressBar()
+            }
+        }
+    }
+
     private fun loadFromAddressBar() {
         val input = addressBar.text.toString().trim()
         if (input.isBlank()) return
@@ -1994,6 +2027,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
     private fun updateTabOverviewLabel() {
         if (!::tabOverviewLabel.isInitialized) return
         tabOverviewLabel.text = "▦  ${tabs.size} open tab${if (tabs.size == 1) "" else "s"}"
+        topTabCounter?.text = tabs.size.toString()
     }
 
     private fun openFoxTabGroups() {
