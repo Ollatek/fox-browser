@@ -401,15 +401,28 @@ class MainActivity : ComponentActivity() {
         // browser's own homepage is actually requested before the splash leaves.
         pageContainer.post {
             val tab = activeTab
-            val currentUrl = tab?.webView?.url
-            if (tab != null && (currentUrl.isNullOrBlank() || currentUrl == "about:blank" || currentUrl == homeUrl)) {
-                startupHomePending = true
-                if (!startupHomeLoadIssued) {
-                    startupHomeLoadIssued = true
-                    loadHomePage()
-                }
-            } else {
+            val notificationUrl = intent?.getStringExtra(FoxNewsNotificationWorker.EXTRA_URL)
+            if (tab != null && notificationUrl?.startsWith("https://") == true) {
                 startupHomePending = false
+                pendingNewsReader = NewsReaderRequest(
+                    notificationUrl,
+                    intent?.getStringExtra(FoxNewsNotificationWorker.EXTRA_TITLE).orEmpty(),
+                    intent?.getStringExtra(FoxNewsNotificationWorker.EXTRA_SOURCE).orEmpty(),
+                    intent?.getStringExtra(FoxNewsNotificationWorker.EXTRA_PUBLISHED).orEmpty(),
+                    ""
+                )
+                tab.webView.loadUrl(notificationUrl)
+            } else {
+                val currentUrl = tab?.webView?.url
+                if (tab != null && (currentUrl.isNullOrBlank() || currentUrl == "about:blank" || currentUrl == homeUrl)) {
+                    startupHomePending = true
+                    if (!startupHomeLoadIssued) {
+                        startupHomeLoadIssued = true
+                        loadHomePage()
+                    }
+                } else {
+                    startupHomePending = false
+                }
             }
         }
     }
@@ -1080,6 +1093,27 @@ try{const cached=JSON.parse(__CACHED_NEWS__);if(cached&&cached.length){renderFox
             .replace("__COMMENT_URL__", JSONObject.quote(request.url))
             .replace("__COMMENT_TITLE__", JSONObject.quote(request.title))
         view.evaluateJavascript(script, null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openNewsNotification(intent)
+    }
+
+    private fun openNewsNotification(sourceIntent: Intent?) {
+        val url = sourceIntent?.getStringExtra(FoxNewsNotificationWorker.EXTRA_URL) ?: return
+        if (!url.startsWith("https://")) return
+        val request = NewsReaderRequest(
+            url,
+            sourceIntent.getStringExtra(FoxNewsNotificationWorker.EXTRA_TITLE).orEmpty(),
+            sourceIntent.getStringExtra(FoxNewsNotificationWorker.EXTRA_SOURCE).orEmpty(),
+            sourceIntent.getStringExtra(FoxNewsNotificationWorker.EXTRA_PUBLISHED).orEmpty(),
+            ""
+        )
+        val webView = activeTab?.webView ?: return
+        pendingNewsReader = request
+        webView.post { webView.loadUrl(url) }
     }
 
     @Volatile private var newsFetchInProgress = false
