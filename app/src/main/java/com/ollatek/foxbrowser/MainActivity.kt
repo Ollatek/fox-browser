@@ -448,7 +448,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(28), dp(20), dp(28), dp(20))
         }
         val artwork = ImageView(this).apply {
-            setImageResource(R.drawable.fox_browser_original)
+            setImageResource(R.drawable.fox_browser_emblem)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Fox Browser fox and globe emblem"
             alpha = 0f
