@@ -448,7 +448,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(28), dp(20), dp(28), dp(20))
         }
         val artwork = ImageView(this).apply {
-            setImageResource(R.drawable.fox_browser_generated)
+            setImageResource(R.drawable.fox_browser_emblem)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Fox Browser fox and globe emblem"
             alpha = 0f
@@ -930,7 +930,7 @@ class MainActivity : ComponentActivity() {
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f7fb;color:#19192f;font-family:Arial,sans-serif;-webkit-font-smoothing:antialiased}main{padding:14px 20px 30px;max-width:680px;margin:auto}
 .top-actions{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 25px}.action-icon{width:42px;height:42px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#19192f;font-size:25px}
-.brand{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 40px;min-height:75px}.brand img{width:68px;height:68px;object-fit:contain}.brand-name{font-size:29px;font-weight:750;letter-spacing:-1px}
+.brand{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 40px;min-height:75px}.brand-emblem{width:68px;height:68px;display:block;flex:none;overflow:visible}.brand-name{font-size:29px;font-weight:750;letter-spacing:-1px}
 .sites{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:23px 8px;margin-bottom:34px}.site{min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:#19192f;text-align:center}
 .site-icon{width:76px;height:76px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 13px #1d25331b;border:1px solid #edf0f4;overflow:hidden;font-size:27px;font-weight:700;color:#27334a}.site-icon img{width:42px;height:42px;object-fit:contain}
 .site-label{font-size:12px;font-weight:650;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.add-icon{font-size:34px;font-weight:300}
@@ -948,11 +948,11 @@ class MainActivity : ComponentActivity() {
 footer{text-align:center;color:#9aa1ae;font-size:10px;padding:26px 0 12px}
 body.dark{background:#111827;color:#edf1f8}body.dark .brand-name,body.dark .action-icon,body.dark .site,body.dark .section-title,body.dark .news-head h2{color:#edf1f8}body.dark .site-icon,body.dark .protection,body.dark .continue-card,body.dark .empty-continue,body.dark .news-card,body.dark .news-state,body.dark .news-filter,body.dark .refresh-news{background:#1d293b;color:#edf1f8;border-color:#334155;box-shadow:none}body.dark .continue-text small,body.dark .news-time,body.dark #news-updated{color:#aab5c5}body.dark .news-filter.active{background:#755ac1;border-color:#755ac1}
 @media(prefers-color-scheme:dark){body.system{background:#111827;color:#edf1f8}body.system .brand-name,body.system .action-icon,body.system .site,body.system .section-title,body.system .news-head h2{color:#edf1f8}body.system .site-icon,body.system .protection,body.system .continue-card,body.system .empty-continue,body.system .news-card,body.system .news-state,body.system .news-filter,body.system .refresh-news{background:#1d293b;color:#edf1f8;border-color:#334155;box-shadow:none}body.system .continue-text small,body.system .news-time,body.system #news-updated{color:#aab5c5}body.system .news-filter.active{background:#755ac1;border-color:#755ac1}}
-@media(max-width:370px){main{padding-left:14px;padding-right:14px}.site-icon{width:66px;height:66px}.brand img{width:60px;height:60px}.brand-name{font-size:26px}}
+@media(max-width:370px){main{padding-left:14px;padding-right:14px}.site-icon{width:66px;height:66px}.brand-emblem{width:60px;height:60px}.brand-name{font-size:26px}}
 </style></head><body class="%THEME%">
 <main>
 <div class="top-actions"><a class="action-icon" href="fox://bookmarks" aria-label="Bookmarks">▤</a><span class="action-icon" aria-hidden="true">♧</span></div>
-<div class="brand"><img src="file:///android_res/drawable/fox_browser_generated.jpg" alt="Fox Browser"><span class="brand-name">Fox Browser</span></div>
+<div class="brand"><svg class="brand-emblem" viewBox="0 0 108 108" role="img" aria-label="Fox Browser fox emblem"><path fill="#2D8FE8" d="M12 53C23 18 76 9 96 43c8 15-4 38-26 48-25 12-51-6-58-38Z"/><path fill="#F56837" d="M19 19 45 34l9-5 9 5 26-15-6 38c-3 20-16 34-29 40-13-6-26-20-29-40Z"/><path fill="#fff" d="M29 51c8-7 16-10 25-9 9-1 17 2 25 9-3 19-13 30-25 36-12-6-22-17-25-36Z"/><path fill="#F56837" d="M54 43c7 1 13 4 19 9-5 13-11 20-19 25-8-5-14-12-19-25 6-5 12-8 19-9Z"/><path fill="#17263B" d="m39 58 12 1-4 4Zm18 1 12-1-8 5Zm-8 11 5-4 5 4-5 4Z"/></svg><span class="brand-name">Fox Browser</span></div>
 <div class="sites" id="fox-shortcuts">
 <a class="site" href="https://www.google.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=google.com&sz=96" alt=""></div><span class="site-label">Google</span></a>
 <a class="site" href="https://www.wikipedia.org"><div class="site-icon"><span style="font-family:Georgia;font-size:35px;font-weight:400">W</span></div><span class="site-label">Wikipedia</span></a>
@@ -1751,6 +1751,8 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
             }
         }
 
+        body.addView(featureActionButton("Open media library", false) { openMediaLibrary() }, featureMargins(top = 8))
+
         body.addView(featureActionButton("Refresh downloads", true) {
             dialog.dismiss()
             showDownloads()
@@ -1793,6 +1795,48 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
         downloadHandler.post(updater)
     }
 
+    private fun isPlayableMedia(mime: String?, name: String): Boolean {
+        val type = mime.orEmpty().lowercase()
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return type.startsWith("audio/") || type.startsWith("video/") ||
+            ext in setOf("mp3", "m4a", "aac", "wav", "ogg", "opus", "flac", "mp4", "mkv", "webm", "3gp", "mov", "m4v")
+    }
+
+    private fun openInFoxMediaPlayer(uri: Uri, title: String) {
+        startActivity(Intent(this, FoxMediaPlayerActivity::class.java).apply {
+            putExtra(FoxMediaPlayerActivity.EXTRA_URI, uri.toString())
+            putExtra(FoxMediaPlayerActivity.EXTRA_TITLE, title)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        })
+    }
+
+    private fun openMediaLibrary() {
+        val folder = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+        val supported = setOf("mp3", "m4a", "aac", "wav", "ogg", "opus", "flac", "mp4", "mkv", "webm", "3gp", "mov", "m4v")
+        val files = folder?.listFiles()?.filter { it.isFile && it.extension.lowercase() in supported }
+            ?.sortedByDescending { it.lastModified() }.orEmpty()
+        if (files.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Media library")
+                .setMessage("Audio and video files downloaded with Fox Browser will appear here.")
+                .setPositiveButton("Choose file") { _, _ ->
+                    startActivity(Intent(this, FoxMediaPlayerActivity::class.java))
+                }
+                .setNegativeButton("Close", null)
+                .show()
+            return
+        }
+        val labels = files.map { it.name }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Media library")
+            .setItems(labels) { _, which ->
+                val file = files[which]
+                openInFoxMediaPlayer(Uri.fromFile(file), file.name)
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun openDownloadedFile(manager: DownloadManager, downloadId: Long) {
         try {
             val query = DownloadManager.Query().setFilterById(downloadId)
@@ -1806,11 +1850,22 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
             }
             val uri = manager.getUriForDownloadedFile(downloadId) ?: return
             val mime = manager.getMimeTypeForDownloadedFile(downloadId) ?: "*/*"
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mime)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            var downloadedTitle = uri.lastPathSegment ?: "Downloaded media"
+            manager.query(query).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val titleIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
+                    if (titleIndex >= 0) downloadedTitle = cursor.getString(titleIndex) ?: downloadedTitle
+                }
             }
-            startActivity(intent)
+            if (isPlayableMedia(mime, downloadedTitle)) {
+                openInFoxMediaPlayer(uri, downloadedTitle)
+            } else {
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, mime)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(intent)
+            }
         } catch (_: Exception) {
             Toast.makeText(this, "No app found to open this file", Toast.LENGTH_SHORT).show()
         }
