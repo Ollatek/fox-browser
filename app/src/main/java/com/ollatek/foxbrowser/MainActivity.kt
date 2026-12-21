@@ -448,14 +448,14 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(28), dp(20), dp(28), dp(20))
         }
         val artwork = ImageView(this).apply {
-            setImageResource(R.drawable.fox_browser_exact)
+            setImageResource(R.drawable.fox_browser_original_artwork)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Fox Browser fox and globe emblem"
             alpha = 0f
             scaleX = 0.72f
             scaleY = 0.72f
         }
-        content.addView(artwork, LinearLayout.LayoutParams(dp(160), dp(160)))
+        content.addView(artwork, LinearLayout.LayoutParams(dp(192), dp(192)))
         val brand = TextView(this).apply {
             text = "FOX BROWSER"
             textSize = 25f
@@ -930,7 +930,7 @@ class MainActivity : ComponentActivity() {
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f7fb;color:#19192f;font-family:Arial,sans-serif;-webkit-font-smoothing:antialiased}main{padding:14px 20px 30px;max-width:680px;margin:auto}
 .top-actions{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 25px}.action-icon{width:42px;height:42px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#19192f;font-size:25px}
-.brand{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 40px;min-height:75px}.brand-emblem{width:64px;height:64px;display:block;flex:none;object-fit:contain}.brand-name{font-size:29px;font-weight:750;letter-spacing:-1px}
+.brand{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 40px;min-height:75px}.brand-emblem{width:88px;height:88px;display:block;flex:none;object-fit:contain}.brand-name{font-size:29px;font-weight:750;letter-spacing:-1px}
 .sites{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:23px 8px;margin-bottom:34px}.site{min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:#19192f;text-align:center}
 .site-icon{width:76px;height:76px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 13px #1d25331b;border:1px solid #edf0f4;overflow:hidden;font-size:27px;font-weight:700;color:#27334a}.site-icon img{width:42px;height:42px;object-fit:contain}
 .site-label{font-size:12px;font-weight:650;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}.add-icon{font-size:34px;font-weight:300}
@@ -948,11 +948,11 @@ class MainActivity : ComponentActivity() {
 footer{text-align:center;color:#9aa1ae;font-size:10px;padding:26px 0 12px}
 body.dark{background:#111827;color:#edf1f8}body.dark .brand-name,body.dark .action-icon,body.dark .site,body.dark .section-title,body.dark .news-head h2{color:#edf1f8}body.dark .site-icon,body.dark .protection,body.dark .continue-card,body.dark .empty-continue,body.dark .news-card,body.dark .news-state,body.dark .news-filter,body.dark .refresh-news{background:#1d293b;color:#edf1f8;border-color:#334155;box-shadow:none}body.dark .continue-text small,body.dark .news-time,body.dark #news-updated{color:#aab5c5}body.dark .news-filter.active{background:#755ac1;border-color:#755ac1}
 @media(prefers-color-scheme:dark){body.system{background:#111827;color:#edf1f8}body.system .brand-name,body.system .action-icon,body.system .site,body.system .section-title,body.system .news-head h2{color:#edf1f8}body.system .site-icon,body.system .protection,body.system .continue-card,body.system .empty-continue,body.system .news-card,body.system .news-state,body.system .news-filter,body.system .refresh-news{background:#1d293b;color:#edf1f8;border-color:#334155;box-shadow:none}body.system .continue-text small,body.system .news-time,body.system #news-updated{color:#aab5c5}body.system .news-filter.active{background:#755ac1;border-color:#755ac1}}
-@media(max-width:370px){main{padding-left:14px;padding-right:14px}.site-icon{width:66px;height:66px}.brand-emblem{width:64px;height:64px}.brand-name{font-size:26px}}
+@media(max-width:370px){main{padding-left:14px;padding-right:14px}.site-icon{width:66px;height:66px}.brand-emblem{width:78px;height:78px}.brand-name{font-size:26px}}
 </style></head><body class="%THEME%">
 <main>
 <div class="top-actions"><a class="action-icon" href="fox://bookmarks" aria-label="Bookmarks">▤</a><span class="action-icon" aria-hidden="true">♧</span></div>
-<div class="brand"><img class="brand-emblem" src="file:///android_res/drawable/fox_browser_exact.jpg" alt="Fox Browser original fox and globe logo"><span class="brand-name">Fox Browser</span></div>
+<div class="brand"><img class="brand-emblem" src="file:///android_res/drawable-nodpi/fox_browser_original_artwork.webp" alt="Fox Browser original fox and globe logo"><span class="brand-name">Fox Browser</span></div>
 <div class="sites" id="fox-shortcuts">
 <a class="site" href="https://www.google.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=google.com&sz=96" alt=""></div><span class="site-label">Google</span></a>
 <a class="site" href="https://www.wikipedia.org"><div class="site-icon"><span style="font-family:Georgia;font-size:35px;font-weight:400">W</span></div><span class="site-label">Wikipedia</span></a>
