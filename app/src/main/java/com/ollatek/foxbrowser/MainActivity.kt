@@ -448,7 +448,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(28), dp(20), dp(28), dp(20))
         }
         val artwork = ImageView(this).apply {
-            setImageResource(R.drawable.fox_browser_emblem)
+            setImageResource(R.drawable.fox_browser_exact)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Fox Browser fox and globe emblem"
             alpha = 0f
@@ -952,7 +952,7 @@ body.dark{background:#111827;color:#edf1f8}body.dark .brand-name,body.dark .acti
 </style></head><body class="%THEME%">
 <main>
 <div class="top-actions"><a class="action-icon" href="fox://bookmarks" aria-label="Bookmarks">▤</a><span class="action-icon" aria-hidden="true">♧</span></div>
-<div class="brand"><img class="brand-emblem" src="file:///android_res/drawable/fox_browser_original.png" alt="Fox Browser original fox and globe logo"><span class="brand-name">Fox Browser</span></div>
+<div class="brand"><img class="brand-emblem" src="file:///android_res/drawable/fox_browser_exact.jpg" alt="Fox Browser original fox and globe logo"><span class="brand-name">Fox Browser</span></div>
 <div class="sites" id="fox-shortcuts">
 <a class="site" href="https://www.google.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=google.com&sz=96" alt=""></div><span class="site-label">Google</span></a>
 <a class="site" href="https://www.wikipedia.org"><div class="site-icon"><span style="font-family:Georgia;font-size:35px;font-weight:400">W</span></div><span class="site-label">Wikipedia</span></a>
