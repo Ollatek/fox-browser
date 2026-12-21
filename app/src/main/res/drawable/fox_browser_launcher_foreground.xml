@@ -5,7 +5,7 @@
         android:height="78dp"
         android:gravity="center">
         <bitmap
-            android:src="@drawable/fox_browser_original_artwork"
+            android:src="@drawable/fox_browser_original_artwork_png"
             android:gravity="fill" />
     </item>
 </layer-list>
