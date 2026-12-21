@@ -51,6 +51,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.webkit.WebViewAssetLoader
 import androidx.activity.OnBackPressedCallback
 import org.xmlpull.v1.XmlPullParser
 import java.net.HttpURLConnection
@@ -676,6 +677,11 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun createTab(initialUrl: String = homeUrl, load: Boolean = true) {
+        // Serve bundled homepage artwork through the secure appassets HTTPS origin.
+        // This works while file access remains disabled in WebView.
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
         val webView = WebView(this).apply {
             settings.javaScriptEnabled = BrowserPrefs.privacyEnabled(this@MainActivity, BrowserPrefs.KEY_JAVASCRIPT, true)
             addJavascriptInterface(NewsBridge(this), "FoxNews")
@@ -709,7 +715,9 @@ class MainActivity : ComponentActivity() {
                 override fun shouldInterceptRequest(
                     view: WebView?, request: WebResourceRequest?
                 ): WebResourceResponse? {
-                    val host = request?.url?.host?.lowercase() ?: return null
+                    val requestUrl = request?.url ?: return null
+                    assetLoader.shouldInterceptRequest(requestUrl)?.let { return it }
+                    val host = requestUrl.host?.lowercase() ?: return null
                     if (BrowserPrefs.privacyEnabled(this@MainActivity, BrowserPrefs.KEY_TRACKER_BLOCKING, true) &&
                         isKnownTrackerHost(host)) {
                         return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
@@ -952,7 +960,7 @@ body.dark{background:#111827;color:#edf1f8}body.dark .brand-name,body.dark .acti
 </style></head><body class="%THEME%">
 <main>
 <div class="top-actions"><a class="action-icon" href="fox://bookmarks" aria-label="Bookmarks">▤</a><span class="action-icon" aria-hidden="true">♧</span></div>
-<div class="brand"><img class="brand-emblem" src="file:///android_asset/fox_browser_original_artwork.png" alt="Fox Browser original fox and globe logo"><span class="brand-name">Fox Browser</span></div>
+<div class="brand"><img class="brand-emblem" src="https://appassets.androidplatform.net/assets/fox_browser_original_artwork.png" alt="Fox Browser original fox and globe logo"><span class="brand-name">Fox Browser</span></div>
 <div class="sites" id="fox-shortcuts">
 <a class="site" href="https://www.google.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=google.com&sz=96" alt=""></div><span class="site-label">Google</span></a>
 <a class="site" href="https://www.wikipedia.org"><div class="site-icon"><span style="font-family:Georgia;font-size:35px;font-weight:400">W</span></div><span class="site-label">Wikipedia</span></a>
