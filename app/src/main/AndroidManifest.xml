@@ -24,6 +24,7 @@
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
+        <activity android:name=".FoxMediaPlayerActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".PrivacySecurityActivity" android:exported="false" />
         <activity android:name=".FoxAccountActivity" android:exported="true" android:launchMode="singleTop">
