@@ -72,24 +72,26 @@ class FoxMediaPlayerActivity : ComponentActivity() {
         val open = Button(this).apply {
             text = "Open another audio or video"
             isAllCaps = false
-            setOnClickListener {
-                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "*/*"
-                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
-                }
-                startActivityForResult(pick, REQUEST_PICK_MEDIA)
-            }
+            setOnClickListener { openMediaPicker() }
         }
         root.addView(open, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(12) })
         setContentView(root)
 
         val raw = intent.getStringExtra(EXTRA_URI)
         if (raw.isNullOrBlank()) {
-            Toast.makeText(this, "Choose a downloaded audio or video file", Toast.LENGTH_LONG).show()
+            openMediaPicker()
         } else {
             startPlayback(Uri.parse(raw))
         }
+    }
+
+    private fun openMediaPicker() {
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
+        }
+        startActivityForResult(pick, REQUEST_PICK_MEDIA)
     }
 
     private fun startPlayback(uri: Uri) {
