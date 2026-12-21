@@ -448,7 +448,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(28), dp(20), dp(28), dp(20))
         }
         val artwork = ImageView(this).apply {
-            setImageResource(R.drawable.fox_browser_emblem)
+            setImageResource(R.drawable.fox_browser_original)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Fox Browser fox and globe emblem"
             alpha = 0f
@@ -952,7 +952,7 @@ body.dark{background:#111827;color:#edf1f8}body.dark .brand-name,body.dark .acti
 </style></head><body class="%THEME%">
 <main>
 <div class="top-actions"><a class="action-icon" href="fox://bookmarks" aria-label="Bookmarks">▤</a><span class="action-icon" aria-hidden="true">♧</span></div>
-<div class="brand"><svg class="brand-emblem" viewBox="0 0 108 108" role="img" aria-label="Fox Browser fox emblem"><path fill="#2D8FE8" d="M12 53C23 18 76 9 96 43c8 15-4 38-26 48-25 12-51-6-58-38Z"/><path fill="#F56837" d="M19 19 45 34l9-5 9 5 26-15-6 38c-3 20-16 34-29 40-13-6-26-20-29-40Z"/><path fill="#fff" d="M29 51c8-7 16-10 25-9 9-1 17 2 25 9-3 19-13 30-25 36-12-6-22-17-25-36Z"/><path fill="#F56837" d="M54 43c7 1 13 4 19 9-5 13-11 20-19 25-8-5-14-12-19-25 6-5 12-8 19-9Z"/><path fill="#17263B" d="m39 58 12 1-4 4Zm18 1 12-1-8 5Zm-8 11 5-4 5 4-5 4Z"/></svg><span class="brand-name">Fox Browser</span></div>
+<div class="brand"><img class="brand-emblem" src="file:///android_res/drawable/fox_browser_original.png" alt="Fox Browser original fox and globe logo"><span class="brand-name">Fox Browser</span></div>
 <div class="sites" id="fox-shortcuts">
 <a class="site" href="https://www.google.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=google.com&sz=96" alt=""></div><span class="site-label">Google</span></a>
 <a class="site" href="https://www.wikipedia.org"><div class="site-icon"><span style="font-family:Georgia;font-size:35px;font-weight:400">W</span></div><span class="site-label">Wikipedia</span></a>
