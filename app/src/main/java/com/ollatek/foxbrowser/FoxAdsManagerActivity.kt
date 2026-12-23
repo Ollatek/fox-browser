@@ -1,6 +1,7 @@
 package com.ollatek.foxbrowser
 
 import android.app.AlertDialog
+import android.app.DatePickerDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -26,6 +27,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
 
@@ -183,11 +185,26 @@ class FoxAdsManagerActivity : ComponentActivity() {
         }
         val advertiser = field("Advertiser / business name", existing?.optString("advertiser").orEmpty())
         val destination = field("Destination URL (https://...)", existing?.optString("destination").orEmpty())
-        val start = field("Start date (YYYY-MM-DD)", existing?.optString("startDate").orEmpty())
-        val end = field("End date (YYYY-MM-DD)", existing?.optString("endDate").orEmpty())
-        listOf(advertiser, destination, start, end).forEach { edit ->
-            body.addView(edit, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        var startDateValue = existing?.optString("startDate").orEmpty()
+        var endDateValue = existing?.optString("endDate").orEmpty()
+        val dateHeading = TextView(this).apply {
+            text = "Campaign schedule"
+            textSize = 12f; setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(0xFF53647A.toInt()); setPadding(dp(2), dp(5), 0, dp(7))
         }
+        body.addView(advertiser, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        body.addView(destination, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        body.addView(dateHeading)
+        body.addView(TextView(this).apply {
+            text = "Choose when your promotion should start and stop."
+            textSize = 11f; setTextColor(0xFF8793A3.toInt()); setPadding(dp(2), 0, 0, dp(8))
+        })
+        val dateRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val start = datePickerField("START DATE", startDateValue) { startDateValue = it }
+        val end = datePickerField("END DATE", endDateValue) { endDateValue = it }
+        dateRow.addView(start, LinearLayout.LayoutParams(0, dp(76), 1f).apply { marginEnd = dp(5) })
+        dateRow.addView(end, LinearLayout.LayoutParams(0, dp(76), 1f).apply { marginStart = dp(5) })
+        body.addView(dateRow, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(12) })
         val pick = button("Choose promotional image", false) { imagePicker.launch(arrayOf("image/*")) }
         body.addView(pick, LinearLayout.LayoutParams(-1, dp(44)))
         imageStatus = TextView(this).apply {
@@ -205,18 +222,16 @@ class FoxAdsManagerActivity : ComponentActivity() {
                 val cleanTitle = if (titleSpinner.selectedItemPosition == promotionTitles.lastIndex) customTitle.text.toString().trim() else promotionTitles[titleSpinner.selectedItemPosition]
                 val cleanAdvertiser = advertiser.text.toString().trim()
                 val cleanUrl = destination.text.toString().trim()
-                val startDate = start.text.toString().trim()
-                val endDate = end.text.toString().trim()
                 val datePattern = Regex("^\\d{4}-\\d{2}-\\d{2}$")
                 if (cleanTitle.isBlank() || cleanTitle == promotionTitles.first() || cleanAdvertiser.isBlank()) { toast("Select a promotion title and enter the advertiser name"); return@setOnClickListener }
                 if (!cleanUrl.startsWith("https://") && !cleanUrl.startsWith("http://")) { toast("Enter a valid destination beginning with https://"); return@setOnClickListener }
-                if ((startDate.isNotBlank() && !datePattern.matches(startDate)) || (endDate.isNotBlank() && !datePattern.matches(endDate)) || (startDate.isNotBlank() && endDate.isNotBlank() && endDate < startDate)) {
-                    toast("Use valid dates in YYYY-MM-DD format and check the date range"); return@setOnClickListener
+                if ((startDateValue.isNotBlank() && !datePattern.matches(startDateValue)) || (endDateValue.isNotBlank() && !datePattern.matches(endDateValue)) || (startDateValue.isNotBlank() && endDateValue.isNotBlank() && endDateValue < startDateValue)) {
+                    toast("Please check the campaign start and end dates"); return@setOnClickListener
                 }
                 val campaigns = readCampaigns()
                 val item = existing ?: JSONObject().put("id", UUID.randomUUID().toString()).put("impressions", 0).put("clicks", 0)
                 item.put("title", cleanTitle).put("advertiser", cleanAdvertiser).put("destination", cleanUrl)
-                    .put("startDate", startDate).put("endDate", endDate).put("enabled", enabled.isChecked)
+                    .put("startDate", startDateValue).put("endDate", endDateValue).put("enabled", enabled.isChecked)
                     .put("imageData", selectedImageData)
                 if (existing == null) campaigns.put(item)
                 saveCampaigns(campaigns)
@@ -224,6 +239,39 @@ class FoxAdsManagerActivity : ComponentActivity() {
             }
         }
         dialog.show()
+    }
+
+    private fun datePickerField(label: String, initialValue: String, onDateSelected: (String) -> Unit): TextView {
+        val field = TextView(this).apply {
+            textSize = 12f
+            setTextColor(0xFF24364D.toInt())
+            setPadding(dp(11), dp(10), dp(8), dp(8))
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(0xFFFFF3EE.toInt(), 13)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+        fun showValue(value: String) {
+            field.text = "📅  $label\\n" + if (value.isBlank()) "Tap to choose date" else value
+        }
+        showValue(initialValue)
+        field.setOnClickListener {
+            val calendar = Calendar.getInstance()
+            if (initialValue.isNotBlank()) {
+                try {
+                    val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse(initialValue)
+                    if (parsed != null) calendar.time = parsed
+                } catch (_: Exception) { }
+            }
+            DatePickerDialog(this, { _, year, month, day ->
+                val chosen = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day)
+                showValue(chosen)
+                onDateSelected(chosen)
+            }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).apply {
+                setTitle(if (label == "START DATE") "Choose promotion start date" else "Choose promotion end date")
+                show()
+            }
+        }
+        return field
     }
 
     private fun compressImage(uri: Uri): String {
