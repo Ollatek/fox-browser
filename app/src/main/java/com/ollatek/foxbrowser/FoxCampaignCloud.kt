@@ -70,6 +70,36 @@ internal object FoxCampaignCloud {
         request(context, "fox_sponsored_campaigns?on_conflict=id", "POST", body, authenticated = true)
     }
 
+
+    fun initializePayment(context: Context, campaignId: String, durationDays: Int): JSONObject {
+        if (durationDays !in listOf(7, 14, 30)) error("Choose a 7, 14 or 30 day campaign.")
+        val session = FoxAuth.refresh(context) ?: error("Sign in to your Fox account before paying.")
+        val token = session.optString("access_token")
+        if (token.isBlank()) error("Your Fox account session is incomplete. Please sign in again.")
+        val connection = URL("$BASE/functions/v1/fox-payments").openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 20000
+        connection.readTimeout = 25000
+        connection.setRequestProperty("apikey", API_KEY)
+        connection.setRequestProperty("Authorization", "Bearer $token")
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.doOutput = true
+        val payload = JSONObject().put("action", "initialize")
+            .put("campaign_id", campaignId).put("duration_days", durationDays)
+        try {
+            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val raw = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val result = JSONObject(raw.ifBlank { "{}" })
+            if (status !in 200..299) error(result.optString("error", "Could not start Paystack checkout."))
+            if (result.optString("authorization_url").isBlank()) error("Paystack did not return a checkout link.")
+            return result
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun deletePending(context: Context, campaignId: String) {
         request(context, "fox_sponsored_campaigns?id=eq.$campaignId", "DELETE", authenticated = true)
     }
@@ -90,7 +120,7 @@ internal object FoxCampaignCloud {
         if (!isCampaignAdmin(context)) error("Administrator access is required.")
         return JSONArray(request(
             context,
-            "fox_sponsored_campaigns?select=id,owner_id,title,advertiser,destination,start_date,end_date,image_data,status,enabled,impressions,clicks,created_at&order=created_at.desc",
+            "fox_sponsored_campaigns?select=id,owner_id,title,advertiser,destination,start_date,end_date,image_data,status,enabled,payment_status,payment_reference,price_kobo,duration_days,impressions,clicks,created_at&order=created_at.desc",
             authenticated = true
         ))
     }
@@ -117,7 +147,7 @@ internal object FoxCampaignCloud {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val raw = request(
             context,
-            "fox_sponsored_campaigns?select=id,title,advertiser,destination,start_date,end_date,image_data,impressions,clicks&status=eq.approved&enabled=eq.true&order=created_at.desc"
+            "fox_sponsored_campaigns?select=id,title,advertiser,destination,start_date,end_date,image_data,impressions,clicks&status=eq.approved&enabled=eq.true&payment_status=eq.paid&order=created_at.desc"
         )
         val source = JSONArray(raw)
         val active = JSONArray()
