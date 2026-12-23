@@ -295,7 +295,8 @@ class FoxAdsManagerActivity : ComponentActivity() {
         val start = datePickerField("START DATE", startDateValue) { startDateValue = it }
         dateRow.addView(start, LinearLayout.LayoutParams(0, dp(76), 1f))
         dateRow.addView(durationInfo, LinearLayout.LayoutParams(0, dp(76), 1f).apply { marginStart = dp(6) })
-        body.addView(dateRow, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(12) })        val pick = button("Choose promotional image", false) { imagePicker.launch(arrayOf("image/*")) }
+        body.addView(dateRow, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(12) })
+        val pick = button("Choose promotional image", false) { imagePicker.launch(arrayOf("image/*")) }
         body.addView(pick, LinearLayout.LayoutParams(-1, dp(44)))
         imageStatus = TextView(this).apply {
             text = if (selectedImageData.isNotBlank()) "Promotional image attached" else "Image optional — JPG or PNG recommended"
