@@ -90,7 +90,7 @@ internal object FoxCampaignCloud {
         if (!isCampaignAdmin(context)) error("Administrator access is required.")
         return JSONArray(request(
             context,
-            "fox_sponsored_campaigns?select=id,owner_id,title,advertiser,destination,start_date,end_date,status,enabled,impressions,clicks,created_at&order=created_at.desc",
+            "fox_sponsored_campaigns?select=id,owner_id,title,advertiser,destination,start_date,end_date,image_data,status,enabled,impressions,clicks,created_at&order=created_at.desc",
             authenticated = true
         ))
     }
