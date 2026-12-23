@@ -40,4 +40,6 @@ dependencies {
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    // Google Mobile Ads SDK; supports this app minimum Android API level.
+    implementation("com.google.android.gms:play-services-ads:24.9.0")
 }
