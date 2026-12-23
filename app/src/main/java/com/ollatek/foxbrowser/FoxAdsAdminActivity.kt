@@ -301,10 +301,10 @@ class FoxAdsAdminActivity : ComponentActivity() {
             setPadding(dp(14), dp(12), dp(14), dp(12))
         } else null
         val builder = AlertDialog.Builder(this)
-            .setTitle(if (action == "rejected") "Reject advertisement" else "Approve advertisement")
+            .setTitle(when (action) { "rejected" -> "Reject advertisement"; "paused" -> "Pause campaign"; else -> "Approve advertisement" })
             .setMessage(question + "\n\n" + item.optString("title") + if (reasonInput != null) "\n\nA rejection reason is required. No refund will be issued automatically." else "")
             .setNegativeButton("Cancel", null)
-            .setPositiveButton(if (action == "rejected") "Reject advert" else "Approve") { _, _ ->
+            .setPositiveButton(when (action) { "rejected" -> "Reject advert"; "paused" -> "Pause campaign"; else -> "Approve" }) { _, _ ->
                 val reason = reasonInput?.text?.toString()?.trim().orEmpty()
                 if (action == "rejected" && reason.length < 5) {
                     toast("Please enter a clear rejection reason.")
