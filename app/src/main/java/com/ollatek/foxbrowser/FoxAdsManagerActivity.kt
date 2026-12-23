@@ -60,7 +60,7 @@ class FoxAdsManagerActivity : ComponentActivity() {
         header.addView(TextView(this).apply { text = "×"; textSize = 27f; gravity = Gravity.CENTER; setTextColor(0xFF5B687A.toInt()); setOnClickListener { finish() } }, LinearLayout.LayoutParams(dp(40), dp(42)))
         root.addView(header)
         root.addView(TextView(this).apply {
-            text = "Choose a 7, 14 or 30 day promotion and pay securely with Paystack. Every paid campaign still requires administrator approval before it appears on Fox Browser."
+            text = "Create your promotion details first. Choose an available duration and price securely at checkout. Every paid campaign requires administrator approval before it appears on Fox Browser."
             textSize = 11f; setTextColor(0xFF76512B.toInt()); setPadding(dp(12), dp(11), dp(12), dp(11))
             background = rounded(0xFFFFF1D9.toInt(), 12)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(12) })
@@ -283,8 +283,20 @@ class FoxAdsManagerActivity : ComponentActivity() {
                 customTitle.visibility = if (position == promotionTitles.lastIndex) View.VISIBLE else View.GONE
             }
         }
-        val advertiser = field("Advertiser / business name", existing?.optString("advertiser").orEmpty())
-        val destination = field("Destination URL (https://...)", existing?.optString("destination").orEmpty())
+        fun addFieldLabel(label: String) {
+            body.addView(TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTextColor(0xFF53647A.toInt())
+                setPadding(dp(2), dp(5), 0, dp(5))
+            })
+        }
+        addFieldLabel("Advertiser / business name")
+        val advertiser = field("Enter your business or advertiser name", existing?.optString("advertiser").orEmpty())
+        body.addView(advertiser, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(7) })
+        addFieldLabel("Destination website or landing page")
+        val destination = field("https://yourwebsite.com", existing?.optString("destination").orEmpty())
+        body.addView(destination, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(7) })
         var startDateValue = existing?.optString("startDate").orEmpty()
         val durationInfo = TextView(this).apply {
             text = "Campaign duration and current price will be selected securely at checkout."
