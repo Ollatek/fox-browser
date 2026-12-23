@@ -118,29 +118,80 @@ internal object FoxCampaignCloud {
 
     fun fetchAdminCampaigns(context: Context): JSONArray {
         if (!isCampaignAdmin(context)) error("Administrator access is required.")
-        return JSONArray(request(
+        val campaigns = JSONArray(request(
             context,
-            "fox_sponsored_campaigns?select=id,owner_id,title,advertiser,destination,start_date,end_date,image_data,status,enabled,payment_status,payment_reference,price_kobo,duration_days,impressions,clicks,created_at&order=created_at.desc",
+            "fox_sponsored_campaigns?select=id,owner_id,title,advertiser,destination,start_date,end_date,image_data,status,enabled,payment_status,payment_reference,price_kobo,duration_days,impressions,clicks,created_at,rejection_reason&order=created_at.desc",
             authenticated = true
         ))
+        val payments = JSONArray(request(
+            context,
+            "fox_ad_payments?select=campaign_id,reference,amount_kobo,status,refund_status,refund_reference,refund_amount_kobo,refunded_at,created_at&order=created_at.desc",
+            authenticated = true
+        ))
+        val latest = HashMap<String, JSONObject>()
+        for (i in 0 until payments.length()) {
+            val payment = payments.optJSONObject(i) ?: continue
+            val campaignId = payment.optString("campaign_id")
+            if (campaignId.isNotBlank() && !latest.containsKey(campaignId)) latest[campaignId] = payment
+        }
+        for (i in 0 until campaigns.length()) {
+            val campaign = campaigns.optJSONObject(i) ?: continue
+            val payment = latest[campaign.optString("id")]
+            if (payment != null) {
+                campaign.put("ad_payment_status", payment.optString("status"))
+                campaign.put("ad_payment_reference", payment.optString("reference"))
+                campaign.put("ad_payment_amount_kobo", payment.optLong("amount_kobo"))
+                campaign.put("refund_status", payment.optString("refund_status", "not_requested"))
+                campaign.put("refund_reference", payment.optString("refund_reference"))
+                campaign.put("refund_amount_kobo", payment.optLong("refund_amount_kobo"))
+                campaign.put("refunded_at", payment.optString("refunded_at"))
+            }
+        }
+        return campaigns
     }
 
-    fun moderateCampaign(context: Context, campaignId: String, status: String) {
-        if (status !in listOf("approved", "rejected", "paused")) error("Invalid campaign action.")
-        if (!isCampaignAdmin(context)) error("Administrator access is required.")
-        val body = JSONObject()
-            .put("status", if (status == "paused") "approved" else status)
-            .put("enabled", status == "approved")
-        val result = request(
-            context,
-            "fox_sponsored_campaigns?id=eq.$campaignId",
-            "PATCH",
-            body,
-            authenticated = true
-        )
-        if (result.isBlank() || JSONArray(result).length() == 0) {
-            error("No campaign was updated. Refresh the list and try again.")
+    private fun paymentAction(context: Context, action: String, campaignId: String, status: String = "", reason: String = ""): JSONObject {
+        val session = FoxAuth.refresh(context) ?: error("Sign in to your Fox account first.")
+        val token = session.optString("access_token")
+        if (token.isBlank()) error("Your Fox account session has expired. Sign in again.")
+        val connection = URL("$BASE/functions/v1/fox-payments").openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 20000
+        connection.readTimeout = 30000
+        connection.setRequestProperty("apikey", API_KEY)
+        connection.setRequestProperty("Authorization", "Bearer $token")
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.doOutput = true
+        val body = JSONObject().put("action", action).put("campaign_id", campaignId)
+        if (status.isNotBlank()) body.put("status", status)
+        if (reason.isNotBlank()) body.put("reason", reason)
+        try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val raw = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val result = JSONObject(raw.ifBlank { "{}" })
+            if (code !in 200..299) error(result.optString("error", "Administrator action failed."))
+            return result
+        } finally {
+            connection.disconnect()
         }
+    }
+
+    fun moderateCampaign(context: Context, campaignId: String, status: String, reason: String = ""): JSONObject {
+        if (status !in listOf("approved", "rejected")) error("Invalid campaign action.")
+        if (!isCampaignAdmin(context)) error("Administrator access is required.")
+        return paymentAction(context, "moderate_campaign", campaignId, status, reason)
+    }
+
+    fun issueCampaignRefund(context: Context, campaignId: String): JSONObject {
+        if (!isCampaignAdmin(context)) error("Administrator access is required.")
+        return paymentAction(context, "issue_refund", campaignId)
+    }
+
+    fun refreshCampaignRefund(context: Context, campaignId: String): JSONObject {
+        if (!isCampaignAdmin(context)) error("Administrator access is required.")
+        return paymentAction(context, "check_refund", campaignId)
     }
 
     fun fetchPublic(context: Context): JSONArray {
