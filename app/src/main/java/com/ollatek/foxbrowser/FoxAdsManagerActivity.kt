@@ -203,6 +203,7 @@ class FoxAdsManagerActivity : ComponentActivity() {
                 saveCampaigns(all)
                 campaignExecutor.execute {
                     try {
+                        FoxCampaignCloud.submit(this@FoxAdsManagerActivity, item)
                         val checkout = FoxCampaignCloud.initializePayment(this@FoxAdsManagerActivity, campaignId, duration)
                         runOnUiThread {
                             if (!isFinishing) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkout.optString("authorization_url"))))
