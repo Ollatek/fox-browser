@@ -15,6 +15,8 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
+import android.widget.ArrayAdapter
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -126,12 +128,64 @@ class FoxAdsManagerActivity : ComponentActivity() {
             hint = hintText; setSingleLine(true); textSize = 14f; setText(value)
             setPadding(dp(12), dp(10), dp(12), dp(10)); background = rounded(0xFFF1F4F8.toInt(), 10)
         }
-        val title = field("Promotion title", existing?.optString("title").orEmpty())
+        val promotionTitles = listOf(
+            "Select a promotion title",
+            "Special Offer — Limited Time Only",
+            "Exclusive Deal Just for You",
+            "Get 50% Off Today",
+            "Save Big on Your Next Purchase",
+            "Buy One, Get One Free",
+            "Up to 70% Off Selected Items",
+            "New Arrival — Shop Now",
+            "Introducing Our Latest Product",
+            "Don't Miss This Amazing Deal",
+            "Limited Stock — Order Now",
+            "Free Delivery on Your Order",
+            "Enjoy Free Shipping",
+            "Best Prices Guaranteed",
+            "Upgrade Today — Get More Value",
+            "Discover Our Premium Services",
+            "Book Now and Save",
+            "Register Today — Limited Slots",
+            "Download the App Today",
+            "Try It Free Today",
+            "Join Thousands of Happy Customers",
+            "Your Trusted Partner for Quality Service",
+            "Celebrate With Our Special Offer",
+            "Weekend Sale — Shop Now",
+            "Flash Sale — Ends Soon",
+            "Back in Stock — Get Yours Now",
+            "Refer a Friend and Get Rewarded",
+            "Other — Enter Your Own Title"
+        )
+        val titleSpinner = Spinner(this)
+        val titleAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, promotionTitles).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        titleSpinner.adapter = titleAdapter
+        val savedTitle = existing?.optString("title").orEmpty()
+        val savedIndex = promotionTitles.indexOf(savedTitle).takeIf { it > 0 } ?: promotionTitles.lastIndex
+        titleSpinner.setSelection(savedIndex)
+        titleSpinner.background = rounded(0xFFF1F4F8.toInt(), 10)
+        body.addView(TextView(this).apply {
+            text = "Promotion title"; textSize = 12f; setTextColor(0xFF53647A.toInt())
+            setPadding(dp(2), dp(2), 0, dp(5))
+        })
+        body.addView(titleSpinner, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(7) })
+        val customTitle = field("Enter your own promotion title", if (savedIndex == promotionTitles.lastIndex) savedTitle else "")
+        customTitle.visibility = if (savedIndex == promotionTitles.lastIndex) View.VISIBLE else View.GONE
+        body.addView(customTitle, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        titleSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                customTitle.visibility = if (position == promotionTitles.lastIndex) View.VISIBLE else View.GONE
+            }
+        }
         val advertiser = field("Advertiser / business name", existing?.optString("advertiser").orEmpty())
         val destination = field("Destination URL (https://...)", existing?.optString("destination").orEmpty())
         val start = field("Start date (YYYY-MM-DD)", existing?.optString("startDate").orEmpty())
         val end = field("End date (YYYY-MM-DD)", existing?.optString("endDate").orEmpty())
-        listOf(title, advertiser, destination, start, end).forEachIndexed { index, edit ->
+        listOf(advertiser, destination, start, end).forEach { edit ->
             body.addView(edit, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
         }
         val pick = button("Choose promotional image", false) { imagePicker.launch(arrayOf("image/*")) }
@@ -148,13 +202,13 @@ class FoxAdsManagerActivity : ComponentActivity() {
             .setView(scroll).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val cleanTitle = title.text.toString().trim()
+                val cleanTitle = if (titleSpinner.selectedItemPosition == promotionTitles.lastIndex) customTitle.text.toString().trim() else promotionTitles[titleSpinner.selectedItemPosition]
                 val cleanAdvertiser = advertiser.text.toString().trim()
                 val cleanUrl = destination.text.toString().trim()
                 val startDate = start.text.toString().trim()
                 val endDate = end.text.toString().trim()
                 val datePattern = Regex("^\\d{4}-\\d{2}-\\d{2}$")
-                if (cleanTitle.isBlank() || cleanAdvertiser.isBlank()) { toast("Enter a promotion title and advertiser name"); return@setOnClickListener }
+                if (cleanTitle.isBlank() || cleanTitle == promotionTitles.first() || cleanAdvertiser.isBlank()) { toast("Select a promotion title and enter the advertiser name"); return@setOnClickListener }
                 if (!cleanUrl.startsWith("https://") && !cleanUrl.startsWith("http://")) { toast("Enter a valid destination beginning with https://"); return@setOnClickListener }
                 if ((startDate.isNotBlank() && !datePattern.matches(startDate)) || (endDate.isNotBlank() && !datePattern.matches(endDate)) || (startDate.isNotBlank() && endDate.isNotBlank() && endDate < startDate)) {
                     toast("Use valid dates in YYYY-MM-DD format and check the date range"); return@setOnClickListener
