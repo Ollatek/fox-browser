@@ -179,7 +179,7 @@ internal object FoxCampaignCloud {
     }
 
     fun moderateCampaign(context: Context, campaignId: String, status: String, reason: String = ""): JSONObject {
-        if (status !in listOf("approved", "rejected")) error("Invalid campaign action.")
+        if (status !in listOf("approved", "rejected", "paused")) error("Invalid campaign action.")
         if (!isCampaignAdmin(context)) error("Administrator access is required.")
         return paymentAction(context, "moderate_campaign", campaignId, status, reason)
     }
