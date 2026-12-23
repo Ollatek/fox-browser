@@ -159,9 +159,19 @@ class FoxAdsManagerActivity : ComponentActivity() {
                 AlertDialog.Builder(this@FoxAdsManagerActivity).setTitle("Delete campaign?")
                     .setMessage("This promotion will be removed from this device.")
                     .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
-                        val updated = JSONArray()
-                        for (j in 0 until campaigns.length()) if (j != i) updated.put(campaigns.optJSONObject(j))
-                        saveCampaigns(updated); renderCampaigns()
+                        campaignExecutor.execute {
+                            try {
+                                if (item.optString("cloudStatus") == "Pending approval") {
+                                    FoxCampaignCloud.deletePending(this@FoxAdsManagerActivity, item.optString("id"))
+                                }
+                                val updated = JSONArray()
+                                for (j in 0 until campaigns.length()) if (j != i) updated.put(campaigns.optJSONObject(j))
+                                saveCampaigns(updated)
+                                runOnUiThread { if (!isFinishing) renderCampaigns() }
+                            } catch (error: Exception) {
+                                runOnUiThread { toast("Could not delete cloud campaign: " + (error.message ?: "Please try again")) }
+                            }
+                        }
                     }.show()
             }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6) })
             card.addView(controls)
