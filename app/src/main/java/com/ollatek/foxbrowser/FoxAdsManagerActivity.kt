@@ -138,7 +138,7 @@ class FoxAdsManagerActivity : ComponentActivity() {
                 textSize = 11f; setTextColor(0xFF8793A3.toInt()); setPadding(0, dp(5), 0, 0)
             })
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(TextView(this).apply { text = "✎"; textSize = 22f; setTextColor(0xFFE5683D.toInt()); setPadding(dp(12), dp(4), dp(4), dp(4)); setOnClickListener { showEditor(item) } })
+            row.addView(TextView(this).apply { text = "✎"; textSize = 22f; setTextColor(0xFFE5683D.toInt()); setPadding(dp(12), dp(4), dp(4), dp(4)); setOnClickListener { if (item.optString("cloudStatus") == "Approved") toast("Approved campaigns are managed by the administrator. Create a new campaign to submit changes.") else showEditor(item) } })
             card.addView(row)
             card.addView(TextView(this).apply {
                 text = "Impressions: ${item.optInt("impressions")}    Clicks: ${item.optInt("clicks")}"
@@ -146,14 +146,14 @@ class FoxAdsManagerActivity : ComponentActivity() {
             })
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             val isPending = item.optString("cloudStatus") != "Approved"
-            val toggle = button(if (isPending) "Pending review" else if (item.optBoolean("enabled", true)) "Pause" else "Enable", false) {
+            val toggle = button(if (isPending) "Pending review" else "Managed by admin", false) {
                 if (!isPending) {
                     item.put("enabled", !item.optBoolean("enabled", true))
                     saveCampaigns(campaigns)
                     renderCampaigns()
                 }
             }
-            toggle.isEnabled = !isPending
+            toggle.isEnabled = false
             controls.addView(toggle, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(6) })
             controls.addView(button("Delete", false) {
                 AlertDialog.Builder(this@FoxAdsManagerActivity).setTitle("Delete campaign?")
