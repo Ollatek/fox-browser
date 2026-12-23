@@ -101,7 +101,6 @@ internal object FoxCampaignCloud {
         val body = JSONObject()
             .put("status", if (status == "paused") "approved" else status)
             .put("enabled", status == "approved")
-            .put("updated_at", java.time.Instant.now().toString())
         val result = request(
             context,
             "fox_sponsored_campaigns?id=eq.$campaignId",
