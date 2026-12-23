@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -172,6 +173,12 @@ class FoxAdsAdminActivity : ComponentActivity() {
             val paymentStatus = item.optString("payment_status", "unpaid").uppercase()
             val amountNaira = item.optLong("price_kobo") / 100
             addInfo(card, "Payment: $paymentStatus" + if (amountNaira > 0) "  •  ₦${String.format("%,d", amountNaira)}" else "")
+            val refundStatus = item.optString("refund_status", "not_requested").ifBlank { "not_requested" }
+            if (refundStatus != "not_requested") {
+                addInfo(card, "Refund: " + refundStatus.replace("_", " ").uppercase())
+                item.optString("refund_reference").takeIf { it.isNotBlank() && it != "null" }?.let { addInfo(card, "Refund reference: $it") }
+            }
+            item.optString("rejection_reason").takeIf { it.isNotBlank() && it != "null" }?.let { addInfo(card, "Rejection reason: $it") }
             addInfo(card, "Duration: " + item.optInt("duration_days").takeIf { it > 0 }?.let { "$it days" }.orEmpty().ifBlank { "Not selected" })
             addInfo(card, "Performance: ${item.optLong("impressions")} impressions  •  ${item.optLong("clicks")} clicks")
             addInfo(card, "Submitted by: ${item.optString("owner_id")}")
@@ -196,6 +203,22 @@ class FoxAdsAdminActivity : ComponentActivity() {
                     }, LinearLayout.LayoutParams(-1, dp(42)))
                 }
                 card.addView(buttons, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(12) })
+            }
+            val paidStatus = item.optString("ad_payment_status", "").ifBlank { item.optString("payment_status", "unpaid") }
+            if (status == "rejected" && paidStatus.equals("paid", ignoreCase = true)) {
+                when (refundStatus) {
+                    "not_requested", "failed" -> card.addView(actionButton("Issue full refund", true) {
+                        confirmRefund(item)
+                    }, LinearLayout.LayoutParams(-1, dp(43)).apply { topMargin = dp(10) })
+                    "pending", "processing", "needs_attention" -> card.addView(actionButton("Check refund status", false) {
+                        checkRefund(item)
+                    }, LinearLayout.LayoutParams(-1, dp(43)).apply { topMargin = dp(10) })
+                    "processed" -> card.addView(TextView(this).apply {
+                        text = "FULL REFUND COMPLETED"
+                        textSize = 11f; setTypeface(null, Typeface.BOLD); setTextColor(0xFF16804A.toInt())
+                        setPadding(0, dp(12), 0, 0)
+                    })
+                }
             }
             content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(11) })
         }
@@ -272,22 +295,71 @@ class FoxAdsAdminActivity : ComponentActivity() {
     }
 
     private fun confirmAction(item: JSONObject, action: String, question: String) {
-        AlertDialog.Builder(this)
-            .setTitle("Confirm campaign action")
-            .setMessage(question + "\n\n" + item.optString("title"))
+        val reasonInput = if (action == "rejected") EditText(this).apply {
+            hint = "Explain why this advert was rejected"
+            minLines = 2
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        } else null
+        val builder = AlertDialog.Builder(this)
+            .setTitle(if (action == "rejected") "Reject advertisement" else "Approve advertisement")
+            .setMessage(question + "\n\n" + item.optString("title") + if (reasonInput != null) "\n\nA rejection reason is required. No refund will be issued automatically." else "")
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Continue") { _, _ ->
+            .setPositiveButton(if (action == "rejected") "Reject advert" else "Approve") { _, _ ->
+                val reason = reasonInput?.text?.toString()?.trim().orEmpty()
+                if (action == "rejected" && reason.length < 5) {
+                    toast("Please enter a clear rejection reason.")
+                    return@setPositiveButton
+                }
                 summary.text = "Updating campaign…"
                 worker.execute {
                     try {
-                        FoxCampaignCloud.moderateCampaign(this@FoxAdsAdminActivity, item.optString("id"), action)
+                        FoxCampaignCloud.moderateCampaign(this@FoxAdsAdminActivity, item.optString("id"), action, reason)
                         val refreshed = FoxCampaignCloud.fetchAdminCampaigns(this@FoxAdsAdminActivity)
-                        runOnUiThread { renderCampaigns(refreshed); toast("Campaign updated successfully.") }
+                        runOnUiThread { renderCampaigns(refreshed); toast(if (action == "rejected") "Advert rejected. No refund has been issued." else "Campaign approved.") }
                     } catch (error: Exception) {
                         runOnUiThread { toast(error.message ?: "Could not update campaign.") }
                     }
                 }
+            }
+        if (reasonInput != null) builder.setView(reasonInput)
+        builder.show()
+    }
+
+    private fun confirmRefund(item: JSONObject) {
+        val amount = item.optLong("ad_payment_amount_kobo", item.optLong("price_kobo")) / 100
+        AlertDialog.Builder(this)
+            .setTitle("Issue full refund?")
+            .setMessage("This will request a full refund of ₦${String.format("%,d", amount)} for:\n\n${item.optString("title")}\n\nThe advert will remain rejected and disabled. Once Paystack accepts the request, the refund status will be tracked here. This action may not be reversible.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Issue refund") { _, _ ->
+                summary.text = "Submitting refund request to Paystack…"
+                worker.execute {
+                    try {
+                        val result = FoxCampaignCloud.issueCampaignRefund(this@FoxAdsAdminActivity, item.optString("id"))
+                        val status = result.optString("refund_status", "pending")
+                        val refreshed = FoxCampaignCloud.fetchAdminCampaigns(this@FoxAdsAdminActivity)
+                        runOnUiThread {
+                            renderCampaigns(refreshed)
+                            toast(if (status == "processed") "Paystack confirms the refund is processed." else "Refund request submitted. Status: ${status.replace("_", " ")}.")
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread { toast(error.message ?: "Could not submit refund request.") }
+                    }
+                }
             }.show()
+    }
+
+    private fun checkRefund(item: JSONObject) {
+        summary.text = "Checking refund status with Paystack…"
+        worker.execute {
+            try {
+                FoxCampaignCloud.refreshCampaignRefund(this@FoxAdsAdminActivity, item.optString("id"))
+                val refreshed = FoxCampaignCloud.fetchAdminCampaigns(this@FoxAdsAdminActivity)
+                runOnUiThread { renderCampaigns(refreshed); toast("Refund status refreshed.") }
+            } catch (error: Exception) {
+                runOnUiThread { toast(error.message ?: "Could not check refund status.") }
+            }
+        }
     }
 
     private fun addInfo(parent: LinearLayout, value: String) {
