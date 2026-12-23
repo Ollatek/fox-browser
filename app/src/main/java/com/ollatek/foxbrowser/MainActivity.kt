@@ -765,6 +765,22 @@ class MainActivity : ComponentActivity() {
                         "fox://history" -> { showSavedPages(true); return true }
                         "fox://downloads" -> { showDownloads(); return true }
                         "fox://home" -> { loadHomePage(); return true }
+                        "fox://sponsored" -> {
+                            val campaignId = targetUri.getQueryParameter("id").orEmpty()
+                            val array = JSONArray(browserPrefs.getString("sponsored_campaigns", "[]") ?: "[]")
+                            var destination = ""
+                            for (i in 0 until array.length()) {
+                                val item = array.optJSONObject(i) ?: continue
+                                if (item.optString("id") == campaignId && item.optBoolean("enabled", true)) {
+                                    item.put("clicks", item.optInt("clicks") + 1)
+                                    destination = item.optString("destination")
+                                }
+                            }
+                            browserPrefs.edit().putString("sponsored_campaigns", array.toString()).apply()
+                            if (destination.startsWith("https://") || destination.startsWith("http://")) view?.loadUrl(destination)
+                            else { Toast.makeText(this@MainActivity, "This promotion is no longer available", Toast.LENGTH_SHORT).show(); loadHomePage() }
+                            return true
+                        }
                     }
                     // Open supported quick-access services in their installed Android
                     // apps. If no compatible app is installed, keep browsing in WebView.
@@ -987,6 +1003,26 @@ class MainActivity : ComponentActivity() {
         adView.loadAd(AdRequest.Builder().build())
     }
 
+    private fun activeSponsoredCampaigns(): List<JSONObject> {
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        val array = JSONArray(browserPrefs.getString("sponsored_campaigns", "[]") ?: "[]")
+        val active = mutableListOf<JSONObject>()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            if (!item.optBoolean("enabled", true)) continue
+            val start = item.optString("startDate")
+            val end = item.optString("endDate")
+            if (start.isNotBlank() && today < start) continue
+            if (end.isNotBlank() && today > end) continue
+            val destination = item.optString("destination")
+            if (!destination.startsWith("https://") && !destination.startsWith("http://")) continue
+            item.put("impressions", item.optInt("impressions") + 1)
+            active.add(item)
+        }
+        if (active.isNotEmpty()) browserPrefs.edit().putString("sponsored_campaigns", array.toString()).apply()
+        return active
+    }
+
     private fun loadHomePage() {
         val webView = activeTab?.webView ?: return
         if (BrowserPrefs.homeMode(this) == "Custom website" && BrowserPrefs.customHome(this).isNotBlank()) {
@@ -1012,6 +1048,23 @@ class MainActivity : ComponentActivity() {
     private fun homePageHtml(): String {
         val themeClass = when (BrowserPrefs.theme(this)) { "Dark" -> "dark"; "Light" -> "light"; else -> "system" }
         val cachedNews = browserPrefs.getString("cached_global_news", "[]") ?: "[]"
+        val sponsoredCampaigns = activeSponsoredCampaigns()
+        val sponsoredHtml = buildString {
+            if (sponsoredCampaigns.isNotEmpty()) {
+                append("<section class='sponsored-section'><div class='sponsored-heading'>Sponsored <span>PAID PROMOTION</span></div><div class='sponsored-list'>")
+                sponsoredCampaigns.forEach { campaign ->
+                    val id = campaign.optString("id")
+                    val title = campaign.optString("title").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+                    val advertiser = campaign.optString("advertiser").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                    val image = campaign.optString("imageData")
+                    append("<a class='sponsored-card' href='fox://sponsored?id=").append(id).append("'>")
+                    if (image.startsWith("data:image/")) append("<img class='sponsored-image' src='").append(image).append("' alt=''>")
+                    append("<div class='sponsored-copy'><b>").append(title).append("</b><small>").append(advertiser).append("</small></div><span class='sponsored-arrow'>›</span></a>")
+                }
+                append("</div></section>")
+            }
+        }
+
         val recent = JSONArray()
         val history = readEntries(KEY_HISTORY)
         for (i in 0 until minOf(history.length(), 8)) {
@@ -1033,6 +1086,7 @@ class MainActivity : ComponentActivity() {
 .continue-card{display:flex;align-items:center;gap:13px;padding:10px;background:#fff;border:1px solid #eceef3;border-radius:15px;text-decoration:none;color:#25263a;box-shadow:0 2px 5px #1d25330d;min-height:72px;overflow:hidden}
 .favicon{width:42px;height:42px;flex:none;border-radius:10px;background:#f0f2f8;display:flex;align-items:center;justify-content:center;color:#53627a;font-size:18px;font-weight:700}.continue-text{min-width:0;flex:1}.continue-text b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.continue-text small{display:block;margin-top:5px;color:#7f8798;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty-continue{padding:18px;text-align:center;border:1px dashed #dfe3eb;border-radius:14px;color:#8991a1;font-size:12px;background:#fff}
+.sponsored-section{margin:0 0 30px}.sponsored-heading{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:700;margin:0 0 12px;color:#222239}.sponsored-heading span{font-size:9px;letter-spacing:.6px;color:#8b93a2;background:#eceff4;border-radius:6px;padding:5px 7px}.sponsored-list{display:grid;gap:10px}.sponsored-card{display:flex;align-items:center;gap:12px;padding:10px;background:#fff;border:1px solid #eceef3;border-radius:14px;text-decoration:none;color:#25263a;box-shadow:0 2px 7px #1d25330b;min-height:78px}.sponsored-image{width:68px;height:58px;object-fit:cover;border-radius:9px;background:#eef1f5;flex:none}.sponsored-copy{min-width:0;flex:1}.sponsored-copy b{display:block;font-size:13px;line-height:1.35}.sponsored-copy small{display:block;color:#8991a0;font-size:10px;margin-top:5px}.sponsored-arrow{font-size:23px;color:#e5683d}body.dark .sponsored-heading{color:#edf1f8}body.dark .sponsored-card{background:#1d293b;color:#edf1f8;border-color:#334155}body.dark .sponsored-heading span{background:#334155;color:#c5cfdd}
 .news-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}.news-head h2{margin:0}.live-dot{width:8px;height:8px;border-radius:50%;background:#e65342;display:inline-block;margin-right:7px;box-shadow:0 0 0 4px #e653421c}
 .refresh-news{border:0;background:#fff;color:#6c56b5;border-radius:20px;padding:9px 13px;font-weight:650;font-size:11px;box-shadow:0 2px 8px #1d25330a}.news-filters{display:flex;gap:8px;margin:0 0 13px;overflow-x:auto}
 .news-filter{border:1px solid #e5e7ee;background:#fff;color:#626b7b;border-radius:20px;padding:8px 14px;font-size:11px;font-weight:650;white-space:nowrap}.news-filter.active{background:#25233e;color:#fff;border-color:#25233e}
@@ -1059,7 +1113,8 @@ body.dark{background:#111827;color:#edf1f8}body.dark .brand-name,body.dark .acti
 </div>
 <div class="protection"><span class="shield">♢</span><span>You're protected</span></div>
 <section><h2 class="section-title">Continue</h2><div class="continue-list" id="fox-continue"><div class="empty-continue">Your recently visited pages will appear here.</div></div></section>
-<section><div class="news-head"><h2><span class="live-dot"></span>Latest news</h2><button class="refresh-news" onclick="setFoxNewsLoading();window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div>
+<section>${sponsoredHtml}
+<div class="news-head"><h2><span class="live-dot"></span>Latest news</h2><button class="refresh-news" onclick="setFoxNewsLoading();window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div>
 <div class="news-filters"><button class="news-filter active" onclick="filterFoxNews('All',this)">All</button><button class="news-filter" onclick="filterFoxNews('Nigeria',this)">🇳🇬 Nigeria</button><button class="news-filter" onclick="filterFoxNews('World',this)">🌍 World</button></div>
 <div id="news-updated">Loading saved headlines…</div><div id="fox-news-list" class="news-list"><div class="news-state">Loading headlines…</div></div></section>
 <footer>FOX BROWSER · Made for everyday browsing</footer></main>
@@ -2333,6 +2388,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
         val actions: List<Triple<String, String, () -> Unit>> = listOf(
             Triple("⟳", "Reload page", { activeTab?.webView?.reload() }),
             Triple("⇄", "Fox tab groups", { openFoxTabGroups() }),
+            Triple("▣", "Sponsored campaigns", { startActivity(Intent(this, FoxAdsManagerActivity::class.java)) }),
             Triple("☆", "Save bookmark", { addBookmark() }),
             Triple("★", "Bookmarks", { showSavedPages(false) }),
             Triple("◷", "History", { showSavedPages(true) }),
