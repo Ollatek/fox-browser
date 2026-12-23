@@ -205,7 +205,7 @@ class FoxAdsAdminActivity : ComponentActivity() {
                 card.addView(buttons, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(12) })
             }
             val paidStatus = item.optString("ad_payment_status", "").ifBlank { item.optString("payment_status", "unpaid") }
-            if (status == "rejected" && paidStatus.equals("paid", ignoreCase = true)) {
+            if (status == "rejected" && (paidStatus.equals("paid", ignoreCase = true) || paidStatus.equals("refunded", ignoreCase = true))) {
                 when (refundStatus) {
                     "not_requested", "failed" -> card.addView(actionButton("Issue full refund", true) {
                         confirmRefund(item)
