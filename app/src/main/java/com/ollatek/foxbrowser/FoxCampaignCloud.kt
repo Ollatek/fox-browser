@@ -74,6 +74,46 @@ internal object FoxCampaignCloud {
         request(context, "fox_sponsored_campaigns?id=eq.$campaignId", "DELETE", authenticated = true)
     }
 
+    fun isCampaignAdmin(context: Context): Boolean {
+        val session = FoxAuth.refresh(context) ?: return false
+        val userId = session.optString("user_id")
+        if (userId.isBlank()) return false
+        val rows = JSONArray(request(
+            context,
+            "fox_campaign_admins?select=user_id&user_id=eq.$userId",
+            authenticated = true
+        ))
+        return rows.length() > 0
+    }
+
+    fun fetchAdminCampaigns(context: Context): JSONArray {
+        if (!isCampaignAdmin(context)) error("Administrator access is required.")
+        return JSONArray(request(
+            context,
+            "fox_sponsored_campaigns?select=id,owner_id,title,advertiser,destination,start_date,end_date,status,enabled,impressions,clicks,created_at&order=created_at.desc",
+            authenticated = true
+        ))
+    }
+
+    fun moderateCampaign(context: Context, campaignId: String, status: String) {
+        if (status !in listOf("approved", "rejected", "paused")) error("Invalid campaign action.")
+        if (!isCampaignAdmin(context)) error("Administrator access is required.")
+        val body = JSONObject()
+            .put("status", if (status == "paused") "approved" else status)
+            .put("enabled", status == "approved")
+            .put("updated_at", java.time.Instant.now().toString())
+        val result = request(
+            context,
+            "fox_sponsored_campaigns?id=eq.$campaignId",
+            "PATCH",
+            body,
+            authenticated = true
+        )
+        if (result.isBlank() || JSONArray(result).length() == 0) {
+            error("No campaign was updated. Refresh the list and try again.")
+        }
+    }
+
     fun fetchPublic(context: Context): JSONArray {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val raw = request(
