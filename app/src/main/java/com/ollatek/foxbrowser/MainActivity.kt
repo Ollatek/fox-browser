@@ -2399,6 +2399,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
             Triple("⟳", "Reload page", { activeTab?.webView?.reload() }),
             Triple("⇄", "Fox tab groups", { openFoxTabGroups() }),
             Triple("▣", "Sponsored campaigns", { startActivity(Intent(this, FoxAdsManagerActivity::class.java)) }),
+            Triple("✓", "Ad approvals", { startActivity(Intent(this, FoxAdsAdminActivity::class.java)) }),
             Triple("☆", "Save bookmark", { addBookmark() }),
             Triple("★", "Bookmarks", { showSavedPages(false) }),
             Triple("◷", "History", { showSavedPages(true) }),
