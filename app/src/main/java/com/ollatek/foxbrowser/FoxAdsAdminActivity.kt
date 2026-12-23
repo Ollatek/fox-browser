@@ -2,6 +2,10 @@ package com.ollatek.foxbrowser
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import android.widget.ImageView
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -158,13 +162,14 @@ class FoxAdsAdminActivity : ComponentActivity() {
                 background = rounded(when (status) { "approved" -> 0xFFE7F6ED.toInt(); "rejected" -> 0xFFFDECEC.toInt(); else -> 0xFFFFF2DC.toInt() }, 20)
             })
             card.addView(top)
-            addInfo(card, item.optString("advertiser"))
-            addInfo(card, item.optString("destination"))
+            addInfo(card, "Advertiser: ${item.optString(\"advertiser\", \"Not provided\")}")
+            addInfo(card, "Destination: ${item.optString(\"destination\", \"Not provided\")}")
             val start = item.optString("start_date").takeIf { it.isNotBlank() && it != "null" } ?: "Not set"
             val end = item.optString("end_date").takeIf { it.isNotBlank() && it != "null" } ?: "Not set"
             addInfo(card, "Schedule: $start to $end")
             addInfo(card, "Performance: ${item.optLong("impressions")} impressions  •  ${item.optLong("clicks")} clicks")
             addInfo(card, "Submitted by: ${item.optString("owner_id")}")
+            card.addView(actionButton("Preview full advertisement", false) { showCampaignPreview(item) }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(11) })
             if (status == "pending" || status == "approved") {
                 val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 if (status == "pending") {
@@ -182,6 +187,76 @@ class FoxAdsAdminActivity : ComponentActivity() {
             }
             content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(11) })
         }
+    }
+
+    private fun showCampaignPreview(item: JSONObject) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+        }
+        val imageData = item.optString("image_data").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+        if (imageData.isNotBlank()) {
+            try {
+                val encoded = imageData.substringAfter("base64,", imageData)
+                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bitmap != null) {
+                    panel.addView(ImageView(this).apply {
+                        setImageBitmap(bitmap)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        adjustViewBounds = true
+                        contentDescription = "Advertisement product image"
+                    }, LinearLayout.LayoutParams(-1, dp(220)).apply { bottomMargin = dp(14) })
+                }
+            } catch (_: Exception) {
+                panel.addView(TextView(this).apply {
+                    text = "The attached image could not be previewed."
+                    setTextColor(0xFFB42318.toInt()); textSize = 12f
+                })
+            }
+        } else {
+            panel.addView(TextView(this).apply {
+                text = "No product image was attached to this campaign."
+                setTextColor(0xFFB76A13.toInt()); textSize = 12f
+                setPadding(dp(12), dp(14), dp(12), dp(14))
+                background = rounded(0xFFFFF2DC.toInt(), 10)
+            })
+        }
+        fun detail(label: String, value: String) {
+            panel.addView(TextView(this).apply {
+                text = label
+                textSize = 10f; setTextColor(0xFF8793A3.toInt())
+                setPadding(0, dp(8), 0, dp(2))
+            })
+            panel.addView(TextView(this).apply {
+                text = value.ifBlank { "Not provided" }
+                textSize = 14f; setTextColor(0xFF17263B.toInt())
+            })
+        }
+        detail("PROMOTIONAL TITLE / AD CONTENT", item.optString("title"))
+        detail("ADVERTISER / BUSINESS NAME", item.optString("advertiser"))
+        detail("DESTINATION URL", item.optString("destination"))
+        detail("CAMPAIGN START DATE", item.optString("start_date").takeIf { it.isNotBlank() && it != "null" } ?: "Not selected")
+        detail("CAMPAIGN END DATE", item.optString("end_date").takeIf { it.isNotBlank() && it != "null" } ?: "Not selected")
+        detail("SUBMITTED", item.optString("created_at"))
+        detail("CAMPAIGN STATUS", item.optString("status").uppercase())
+        detail("ADVERTISER ACCOUNT ID", item.optString("owner_id"))
+        val scroll = ScrollView(this).apply { addView(panel) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Advertisement compliance preview")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .setNeutralButton("Open destination", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val url = item.optString("destination")
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (_: Exception) { toast("No app can open this destination.") }
+            }
+        }
+        dialog.show()
     }
 
     private fun confirmAction(item: JSONObject, action: String, question: String) {
