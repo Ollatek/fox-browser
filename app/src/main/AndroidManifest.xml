@@ -29,6 +29,7 @@
             </intent-filter>
         </receiver>
         <activity android:name=".FoxAdsManagerActivity" android:exported="false" />
+        <activity android:name=".FoxAdsAdminActivity" android:exported="false" />
         <activity android:name=".FoxMediaPlayerActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".PrivacySecurityActivity" android:exported="false" />
