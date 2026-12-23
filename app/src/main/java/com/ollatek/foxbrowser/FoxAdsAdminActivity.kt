@@ -162,8 +162,10 @@ class FoxAdsAdminActivity : ComponentActivity() {
                 background = rounded(when (status) { "approved" -> 0xFFE7F6ED.toInt(); "rejected" -> 0xFFFDECEC.toInt(); else -> 0xFFFFF2DC.toInt() }, 20)
             })
             card.addView(top)
-            addInfo(card, "Advertiser: ${item.optString(\"advertiser\", \"Not provided\")}")
-            addInfo(card, "Destination: ${item.optString(\"destination\", \"Not provided\")}")
+            val advertiserName = item.optString("advertiser").ifBlank { "Not provided" }
+            val destinationUrl = item.optString("destination").ifBlank { "Not provided" }
+            addInfo(card, "Advertiser: $advertiserName")
+            addInfo(card, "Destination: $destinationUrl")
             val start = item.optString("start_date").takeIf { it.isNotBlank() && it != "null" } ?: "Not set"
             val end = item.optString("end_date").takeIf { it.isNotBlank() && it != "null" } ?: "Not set"
             addInfo(card, "Schedule: $start to $end")
