@@ -2908,6 +2908,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
         tabs.clear()
         syncExecutor.shutdownNow()
         newsExecutor.shutdownNow()
+        campaignExecutor.shutdownNow()
         super.onDestroy()
     }
 
