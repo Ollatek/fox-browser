@@ -46,6 +46,7 @@ class FoxAdsAdminActivity : ComponentActivity() {
         header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(actionButton("Refresh", false) { loadCampaigns() }, LinearLayout.LayoutParams(dp(92), dp(40)))
         root.addView(header)
+        root.addView(actionButton("Manage ad pricing", true) { openPricingManager() }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
         summary = TextView(this).apply {
             text = "Connecting to the Fox advertising network…"
             textSize = 12f; setTextColor(0xFF76512B.toInt()); setPadding(dp(13), dp(12), dp(13), dp(12))
@@ -58,6 +59,78 @@ class FoxAdsAdminActivity : ComponentActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         loadCampaigns()
+    }
+
+
+    private fun openPricingManager() {
+        summary.text = "Loading advertising prices…"
+        worker.execute {
+            try {
+                val rows = FoxCampaignCloud.fetchPricing(this@FoxAdsAdminActivity, false)
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
+                    val scroll = ScrollView(this).apply { addView(panel) }
+                    val durationFields = mutableListOf<EditText>()
+                    val priceFields = mutableListOf<EditText>()
+                    val activeFields = mutableListOf<android.widget.CheckBox>()
+                    fun addRow(days: Int, amountNaira: Long, active: Boolean) {
+                        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(9), dp(10), dp(9)); background = rounded(0xFFF3F6FA.toInt(), 10) }
+                        val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                        val daysField = EditText(this).apply { hint = "Days"; setText(if (days == 0) "" else days.toString()); inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 13f }
+                        val priceField = EditText(this).apply { hint = "Price in ₦"; setText(if (amountNaira == 0L) "" else amountNaira.toString()); inputType = android.text.InputType.TYPE_CLASS_NUMBER; textSize = 13f }
+                        line.addView(daysField, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+                        line.addView(priceField, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+                        val enabled = android.widget.CheckBox(this).apply { text = "Available to advertisers"; isChecked = active; textSize = 12f }
+                        card.addView(line); card.addView(enabled)
+                        panel.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                        durationFields.add(daysField); priceFields.add(priceField); activeFields.add(enabled)
+                    }
+                    for (i in 0 until rows.length()) {
+                        val row = rows.optJSONObject(i) ?: continue
+                        addRow(row.optInt("duration_days"), row.optLong("amount_kobo") / 100, row.optBoolean("active", true))
+                    }
+                    addRow(0, 0, true)
+                    panel.addView(TextView(this).apply {
+                        text = "Edit existing packages or use the final blank row to add a new package. Prices are in Nigerian naira. Deactivate a package to hide it without deleting its history."
+                        textSize = 11f; setTextColor(0xFF718096.toInt()); setPadding(0, dp(5), 0, dp(5))
+                    })
+                    val dialog = AlertDialog.Builder(this).setTitle("Sponsored ad pricing").setView(scroll)
+                        .setNegativeButton("Cancel", null).setPositiveButton("Save pricing", null).create()
+                    dialog.setOnShowListener {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            val payload = JSONArray()
+                            val seen = mutableSetOf<Int>()
+                            for (i in durationFields.indices) {
+                                val dayText = durationFields[i].text.toString().trim()
+                                val priceText = priceFields[i].text.toString().trim()
+                                if (dayText.isBlank() && priceText.isBlank()) continue
+                                val days = dayText.toIntOrNull()
+                                val naira = priceText.toLongOrNull()
+                                if (days == null || days !in 1..365 || naira == null || naira <= 0) { toast("Enter a duration from 1 to 365 days and a price above ₦0."); return@setOnClickListener }
+                                if (!seen.add(days)) { toast("Each campaign duration must be unique."); return@setOnClickListener }
+                                payload.put(JSONObject().put("duration_days", days).put("amount_kobo", naira * 100).put("currency", "NGN").put("active", activeFields[i].isChecked))
+                            }
+                            if (payload.length() == 0) { toast("Add at least one pricing package."); return@setOnClickListener }
+                            dialog.dismiss()
+                            summary.text = "Saving updated advertising prices…"
+                            worker.execute {
+                                try {
+                                    FoxCampaignCloud.savePricing(this@FoxAdsAdminActivity, payload)
+                                    val refreshed = FoxCampaignCloud.fetchAdminCampaigns(this@FoxAdsAdminActivity)
+                                    runOnUiThread { renderCampaigns(refreshed); toast("Sponsored ad prices updated successfully.") }
+                                } catch (error: Exception) {
+                                    runOnUiThread { toast(error.message ?: "Could not save pricing.") }
+                                }
+                            }
+                        }
+                    }
+                    dialog.show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread { toast(error.message ?: "Could not load pricing.") }
+            }
+        }
     }
 
     private fun loadCampaigns() {
