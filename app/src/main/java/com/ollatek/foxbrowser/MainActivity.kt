@@ -52,6 +52,12 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.WebViewAssetLoader
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.AdView
 import androidx.activity.OnBackPressedCallback
 import org.xmlpull.v1.XmlPullParser
 import java.net.HttpURLConnection
@@ -90,6 +96,10 @@ class MainActivity : ComponentActivity() {
     private var browserTabHeader: LinearLayout? = null
     private var browserBottomBar: LinearLayout? = null
     private var browserPageTitle: TextView? = null
+    private var adContainer: FrameLayout? = null
+    private var bannerAdView: AdView? = null
+    @Volatile private var adsSdkInitialized = false
+    @Volatile private var adInitializationStarted = false
     private lateinit var accountAvatar: ImageView
     private lateinit var accountLabel: TextView
     private val homeUrl = "https://fox.browser/home"
@@ -352,6 +362,14 @@ class MainActivity : ComponentActivity() {
         root.addView(pullToRefresh, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
+        val homeAdContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.WHITE)
+            visibility = View.GONE
+        }
+        adContainer = homeAdContainer
+        root.addView(homeAdContainer, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         root.addView(bottomBar, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(64)
         ))
@@ -369,6 +387,7 @@ class MainActivity : ComponentActivity() {
         ))
         setContentView(appFrame)
         showAnimatedSplash(appFrame)
+        initializeFoxAds()
 
         addressBar.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -775,6 +794,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     if (activeTab?.webView === view) {
                         if (url == homeUrl) {
+                            updateHomeAdVisibility(BrowserPrefs.homeMode(this@MainActivity) != "Custom website")
                             addressBar.setText("")
                             // Start refreshing headlines as soon as Fox Home navigation
                             // begins, rather than waiting for the full page-finished event.
@@ -784,6 +804,7 @@ class MainActivity : ComponentActivity() {
                             url?.let { addressBar.setText(it) }
                         }
                         pageTitle.text = if (url == homeUrl) "Fox Home" else "Loading…"
+                        updateHomeAdVisibility(url == homeUrl && BrowserPrefs.homeMode(this@MainActivity) != "Custom website")
                         progressBar.visibility = View.VISIBLE
                     }
                     updateTabLabelFor(view)
@@ -899,6 +920,71 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+
+    /**
+     * Initialize Google Mobile Ads off the UI thread. The bundled unit ID is
+     * Google's official test banner ID and must be replaced with Fox Browser's
+     * own AdMob unit ID only after the account and app are configured.
+     */
+    private fun initializeFoxAds() {
+        if (adInitializationStarted) return
+        adInitializationStarted = true
+        Thread {
+            try {
+                MobileAds.initialize(this) {
+                    runOnUiThread {
+                        adsSdkInitialized = true
+                        val currentUrl = activeTab?.webView?.url
+                        updateHomeAdVisibility(
+                            currentUrl == homeUrl &&
+                                BrowserPrefs.homeMode(this) != "Custom website"
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                adInitializationStarted = false
+            }
+        }.start()
+    }
+
+    private fun updateHomeAdVisibility(show: Boolean) {
+        val container = adContainer ?: return
+        if (!show) {
+            container.visibility = View.GONE
+            return
+        }
+        if (!adsSdkInitialized) return
+        if (bannerAdView != null) {
+            container.visibility = View.VISIBLE
+            return
+        }
+        val widthDp = (resources.displayMetrics.widthPixels /
+            resources.displayMetrics.density).toInt().coerceAtLeast(320)
+        val adView = AdView(this).apply {
+            adUnitId = FOX_TEST_BANNER_AD_UNIT_ID
+            setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this@MainActivity, widthDp))
+            adListener = object : AdListener() {
+                override fun onAdLoaded() {
+                    runOnUiThread {
+                        if (activeTab?.webView?.url == homeUrl) container.visibility = View.VISIBLE
+                    }
+                }
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    runOnUiThread { container.visibility = View.GONE }
+                }
+            }
+        }
+        bannerAdView = adView
+        container.removeAllViews()
+        container.addView(adView, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER
+        ))
+        container.visibility = View.VISIBLE
+        adView.loadAd(AdRequest.Builder().build())
     }
 
     private fun loadHomePage() {
@@ -1285,6 +1371,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
         progressBar.visibility = View.GONE
         refreshTabStrip()
         updateTabOverviewLabel()
+        updateHomeAdVisibility(tab.webView.url == homeUrl && BrowserPrefs.homeMode(this) != "Custom website")
     }
 
     private fun closeTab(tabId: Int) {
@@ -2116,6 +2203,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
 
     override fun onResume() {
         super.onResume()
+        bannerAdView?.resume()
         val selectedTheme = BrowserPrefs.theme(this)
         if (selectedTheme != lastAppliedTheme) {
             lastAppliedTheme = selectedTheme
@@ -2223,6 +2311,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
     }
 
     override fun onPause() {
+        bannerAdView?.pause()
         syncHandler.removeCallbacks(cloudSyncPoll)
         persistOpenTabs()
         super.onPause()
@@ -2744,6 +2833,8 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
     }
 
     override fun onDestroy() {
+        bannerAdView?.destroy()
+        bannerAdView = null
         tabs.forEach {
             it.webView.stopLoading()
             it.webView.destroy()
@@ -2765,5 +2856,6 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
         private const val KEY_OPEN_TABS = "open_tabs_session"
         private const val KEY_INACTIVE_TABS = "inactive_tabs"
         private const val INACTIVE_TAB_AGE_MS = 21L * 24L * 60L * 60L * 1000L
+        private const val FOX_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741"
     }
 }
