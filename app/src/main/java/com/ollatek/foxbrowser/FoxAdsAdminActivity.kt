@@ -169,6 +169,10 @@ class FoxAdsAdminActivity : ComponentActivity() {
             val start = item.optString("start_date").takeIf { it.isNotBlank() && it != "null" } ?: "Not set"
             val end = item.optString("end_date").takeIf { it.isNotBlank() && it != "null" } ?: "Not set"
             addInfo(card, "Schedule: $start to $end")
+            val paymentStatus = item.optString("payment_status", "unpaid").uppercase()
+            val amountNaira = item.optLong("price_kobo") / 100
+            addInfo(card, "Payment: $paymentStatus" + if (amountNaira > 0) "  •  ₦${String.format("%,d", amountNaira)}" else "")
+            addInfo(card, "Duration: " + item.optInt("duration_days").takeIf { it > 0 }?.let { "$it days" }.orEmpty().ifBlank { "Not selected" })
             addInfo(card, "Performance: ${item.optLong("impressions")} impressions  •  ${item.optLong("clicks")} clicks")
             addInfo(card, "Submitted by: ${item.optString("owner_id")}")
             card.addView(actionButton("Preview full advertisement", false) { showCampaignPreview(item) }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(11) })
