@@ -72,7 +72,7 @@ internal object FoxCampaignCloud {
 
 
     fun initializePayment(context: Context, campaignId: String, durationDays: Int): JSONObject {
-        if (durationDays !in listOf(7, 14, 30)) error("Choose a 7, 14 or 30 day campaign.")
+        if (durationDays !in 1..365) error("Choose a valid campaign duration between 1 and 365 days.")
         val session = FoxAuth.refresh(context) ?: error("Sign in to your Fox account before paying.")
         val token = session.optString("access_token")
         if (token.isBlank()) error("Your Fox account session is incomplete. Please sign in again.")
