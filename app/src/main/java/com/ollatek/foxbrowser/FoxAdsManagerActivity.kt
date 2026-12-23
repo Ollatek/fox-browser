@@ -1,0 +1,200 @@
+package com.ollatek.foxbrowser
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Bundle
+import android.util.Base64
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+class FoxAdsManagerActivity : ComponentActivity() {
+    private val prefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
+    private lateinit var list: LinearLayout
+    private var selectedImageData = ""
+    private var imageStatus: TextView? = null
+    private val imagePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            selectedImageData = compressImage(uri)
+            imageStatus?.text = if (selectedImageData.isNotBlank()) "Promotional image attached" else "Could not load image. Try another file."
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(18))
+            setBackgroundColor(0xFFF4F6FA.toInt())
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(TextView(this).apply { text = "Sponsored campaigns"; textSize = 22f; setTextColor(0xFF17263B.toInt()); setTypeface(null, android.graphics.Typeface.BOLD) })
+        titles.addView(TextView(this).apply { text = "Manage paid promotions on Fox Home"; textSize = 12f; setTextColor(0xFF7D899A.toInt()); setPadding(0, dp(4), 0, 0) })
+        header.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply { text = "×"; textSize = 27f; gravity = Gravity.CENTER; setTextColor(0xFF5B687A.toInt()); setOnClickListener { finish() } }, LinearLayout.LayoutParams(dp(40), dp(42)))
+        root.addView(header)
+        root.addView(TextView(this).apply {
+            text = "Campaigns are stored on this device in this first version. Cloud publishing to every Fox Browser user will be connected separately."
+            textSize = 11f; setTextColor(0xFF76512B.toInt()); setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = rounded(0xFFFFF1D9.toInt(), 12)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(12) })
+        val add = button("+  Create campaign", true) { showEditor(null) }
+        root.addView(add, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(12) })
+        val scroll = ScrollView(this)
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+        renderCampaigns()
+    }
+
+    private fun renderCampaigns() {
+        list.removeAllViews()
+        val campaigns = readCampaigns()
+        if (campaigns.length() == 0) {
+            val empty = TextView(this).apply {
+                text = "No campaigns yet\n\nCreate your first sponsored promotion. It can include an image, advertiser name, destination link and campaign dates."
+                textSize = 14f; gravity = Gravity.CENTER; setTextColor(0xFF7C899A.toInt()); setPadding(dp(22), dp(45), dp(22), dp(45))
+                background = rounded(0xFFFFFFFF.toInt(), 16)
+            }
+            list.addView(empty)
+            return
+        }
+        for (i in 0 until campaigns.length()) {
+            val item = campaigns.optJSONObject(i) ?: continue
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(13), dp(14), dp(13))
+                background = rounded(0xFFFFFFFF.toInt(), 16)
+            }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            info.addView(TextView(this).apply { text = item.optString("title", "Untitled campaign"); textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xFF1B2A40.toInt()) })
+            info.addView(TextView(this).apply {
+                val status = if (item.optBoolean("enabled", true)) "Enabled" else "Paused"
+                text = "${item.optString("advertiser")}  •  $status"
+                textSize = 11f; setTextColor(0xFF8793A3.toInt()); setPadding(0, dp(5), 0, 0)
+            })
+            row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(TextView(this).apply { text = "✎"; textSize = 22f; setTextColor(0xFFE5683D.toInt()); setPadding(dp(12), dp(4), dp(4), dp(4)); setOnClickListener { showEditor(item) } })
+            card.addView(row)
+            card.addView(TextView(this).apply {
+                text = "Impressions: ${item.optInt("impressions")}    Clicks: ${item.optInt("clicks")}"
+                textSize = 11f; setTextColor(0xFF69788D.toInt()); setPadding(0, dp(11), 0, dp(7))
+            })
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            controls.addView(button(if (item.optBoolean("enabled", true)) "Pause" else "Enable", false) {
+                item.put("enabled", !item.optBoolean("enabled", true)); saveCampaigns(campaigns); renderCampaigns()
+            }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(6) })
+            controls.addView(button("Delete", false) {
+                AlertDialog.Builder(this@FoxAdsManagerActivity).setTitle("Delete campaign?")
+                    .setMessage("This promotion will be removed from this device.")
+                    .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
+                        val updated = JSONArray()
+                        for (j in 0 until campaigns.length()) if (j != i) updated.put(campaigns.optJSONObject(j))
+                        saveCampaigns(updated); renderCampaigns()
+                    }.show()
+            }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6) })
+            card.addView(controls)
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+    }
+
+    private fun showEditor(existing: JSONObject?) {
+        selectedImageData = existing?.optString("imageData").orEmpty()
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(18), dp(8)) }
+        fun field(hintText: String, value: String = "") = EditText(this).apply {
+            hint = hintText; setSingleLine(true); textSize = 14f; setText(value)
+            setPadding(dp(12), dp(10), dp(12), dp(10)); background = rounded(0xFFF1F4F8.toInt(), 10)
+        }
+        val title = field("Promotion title", existing?.optString("title").orEmpty())
+        val advertiser = field("Advertiser / business name", existing?.optString("advertiser").orEmpty())
+        val destination = field("Destination URL (https://...)", existing?.optString("destination").orEmpty())
+        val start = field("Start date (YYYY-MM-DD)", existing?.optString("startDate").orEmpty())
+        val end = field("End date (YYYY-MM-DD)", existing?.optString("endDate").orEmpty())
+        listOf(title, advertiser, destination, start, end).forEachIndexed { index, edit ->
+            body.addView(edit, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        }
+        val pick = button("Choose promotional image", false) { imagePicker.launch(arrayOf("image/*")) }
+        body.addView(pick, LinearLayout.LayoutParams(-1, dp(44)))
+        imageStatus = TextView(this).apply {
+            text = if (selectedImageData.isNotBlank()) "Promotional image attached" else "Image optional — JPG or PNG recommended"
+            textSize = 11f; setTextColor(0xFF77869A.toInt()); setPadding(0, dp(7), 0, dp(4))
+        }
+        body.addView(imageStatus)
+        val enabled = CheckBox(this).apply { text = "Campaign enabled"; isChecked = existing?.optBoolean("enabled", true) ?: true; textSize = 13f }
+        body.addView(enabled)
+        val scroll = ScrollView(this).apply { addView(body) }
+        val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "New campaign" else "Edit campaign")
+            .setView(scroll).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val cleanTitle = title.text.toString().trim()
+                val cleanAdvertiser = advertiser.text.toString().trim()
+                val cleanUrl = destination.text.toString().trim()
+                val startDate = start.text.toString().trim()
+                val endDate = end.text.toString().trim()
+                val datePattern = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+                if (cleanTitle.isBlank() || cleanAdvertiser.isBlank()) { toast("Enter a promotion title and advertiser name"); return@setOnClickListener }
+                if (!cleanUrl.startsWith("https://") && !cleanUrl.startsWith("http://")) { toast("Enter a valid destination beginning with https://"); return@setOnClickListener }
+                if ((startDate.isNotBlank() && !datePattern.matches(startDate)) || (endDate.isNotBlank() && !datePattern.matches(endDate)) || (startDate.isNotBlank() && endDate.isNotBlank() && endDate < startDate)) {
+                    toast("Use valid dates in YYYY-MM-DD format and check the date range"); return@setOnClickListener
+                }
+                val campaigns = readCampaigns()
+                val item = existing ?: JSONObject().put("id", UUID.randomUUID().toString()).put("impressions", 0).put("clicks", 0)
+                item.put("title", cleanTitle).put("advertiser", cleanAdvertiser).put("destination", cleanUrl)
+                    .put("startDate", startDate).put("endDate", endDate).put("enabled", enabled.isChecked)
+                    .put("imageData", selectedImageData)
+                if (existing == null) campaigns.put(item)
+                saveCampaigns(campaigns)
+                dialog.dismiss(); renderCampaigns(); toast("Campaign saved on this device")
+            }
+        }
+        dialog.show()
+    }
+
+    private fun compressImage(uri: Uri): String {
+        return try {
+            val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return ""
+            val maxSide = 900
+            val scale = minOf(1f, maxSide.toFloat() / maxOf(bitmap.width, bitmap.height))
+            val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+            val output = ByteArrayOutputStream()
+            resized.compress(Bitmap.CompressFormat.JPEG, 76, output)
+            if (resized !== bitmap) resized.recycle()
+            bitmap.recycle()
+            "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+        } catch (_: Exception) { "" }
+    }
+
+    private fun readCampaigns() = JSONArray(prefs.getString("sponsored_campaigns", "[]") ?: "[]")
+    private fun saveCampaigns(array: JSONArray) { prefs.edit().putString("sponsored_campaigns", array.toString()).apply() }
+    private fun toast(message: String) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
+    private fun rounded(color: Int, radius: Int) = android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+    private fun button(label: String, primary: Boolean, action: () -> Unit) = Button(this).apply {
+        text = label; textSize = 12f; isAllCaps = false
+        setTextColor(if (primary) 0xFFFFFFFF.toInt() else 0xFF34445A.toInt())
+        background = rounded(if (primary) 0xFFE5683D.toInt() else 0xFFE5EAF0.toInt(), 11)
+        setOnClickListener { action() }
+    }
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+}
