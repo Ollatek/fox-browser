@@ -185,34 +185,42 @@ class FoxAdsManagerActivity : ComponentActivity() {
             showEditor(item)
             return
         }
-        val options = arrayOf("7 days — ₦5,000", "14 days — ₦9,000", "30 days — ₦15,000")
-        val values = intArrayOf(7, 14, 30)
-        val current = values.indexOf(item.optInt("durationDays", 7)).takeIf { it >= 0 } ?: 0
-        AlertDialog.Builder(this).setTitle("Choose campaign duration")
-            .setSingleChoiceItems(options, current, null)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Continue to payment") { dialog, _ ->
-                val selected = (dialog as AlertDialog).listView.checkedItemPosition.coerceIn(0, 2)
-                val duration = values[selected]
-                item.put("durationDays", duration)
-                val all = readCampaigns()
-                for (i in 0 until all.length()) {
-                    val saved = all.optJSONObject(i) ?: continue
-                    if (saved.optString("id") == campaignId) saved.put("durationDays", duration)
+        campaignExecutor.execute {
+            try {
+                val pricing = FoxCampaignCloud.fetchPricing(this@FoxAdsManagerActivity, true)
+                if (pricing.length() == 0) error("There are no advertising packages available right now.")
+                val labels = Array(pricing.length()) { index ->
+                    val row = pricing.getJSONObject(index)
+                    val naira = row.optLong("amount_kobo") / 100
+                    "${row.optInt("duration_days")} days — ₦${String.format("%,d", naira)}"
                 }
-                saveCampaigns(all)
-                campaignExecutor.execute {
-                    try {
-                        FoxCampaignCloud.submit(this@FoxAdsManagerActivity, item)
-                        val checkout = FoxCampaignCloud.initializePayment(this@FoxAdsManagerActivity, campaignId, duration)
-                        runOnUiThread {
-                            if (!isFinishing) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkout.optString("authorization_url"))))
-                        }
-                    } catch (error: Exception) {
-                        runOnUiThread { if (!isFinishing) toast(error.message ?: "Could not start payment.") }
-                    }
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    AlertDialog.Builder(this).setTitle("Choose campaign duration and price")
+                        .setSingleChoiceItems(labels, -1, null)
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Continue to payment") { dialog, _ ->
+                            val selected = (dialog as AlertDialog).listView.checkedItemPosition
+                            if (selected !in 0 until pricing.length()) { toast("Choose an advertising package."); return@setPositiveButton }
+                            val duration = pricing.optJSONObject(selected)?.optInt("duration_days") ?: 0
+                            campaignExecutor.execute {
+                                try {
+                                    FoxCampaignCloud.submit(this@FoxAdsManagerActivity, item)
+                                    val checkout = FoxCampaignCloud.initializePayment(this@FoxAdsManagerActivity, campaignId, duration)
+                                    item.put("durationDays", duration)
+                                    runOnUiThread {
+                                        if (!isFinishing) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkout.optString("authorization_url"))))
+                                    }
+                                } catch (error: Exception) {
+                                    runOnUiThread { if (!isFinishing) toast(error.message ?: "Could not start payment.") }
+                                }
+                            }
+                        }.show()
                 }
-            }.show()
+            } catch (error: Exception) {
+                runOnUiThread { if (!isFinishing) toast(error.message ?: "Could not load advertising packages.") }
+            }
+        }
     }
 
     private fun showEditor(existing: JSONObject?) {
@@ -278,33 +286,16 @@ class FoxAdsManagerActivity : ComponentActivity() {
         val advertiser = field("Advertiser / business name", existing?.optString("advertiser").orEmpty())
         val destination = field("Destination URL (https://...)", existing?.optString("destination").orEmpty())
         var startDateValue = existing?.optString("startDate").orEmpty()
-        val durationOptions = listOf("7 days — ₦5,000", "14 days — ₦9,000", "30 days — ₦15,000")
-        val durationValues = listOf(7, 14, 30)
-        val durationSpinner = Spinner(this)
-        durationSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, durationOptions).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        val durationInfo = TextView(this).apply {
+            text = "Campaign duration and current price will be selected securely at checkout."
+            textSize = 11f; setTextColor(0xFF8793A3.toInt()); gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(10), 0); background = rounded(0xFFFFF3EE.toInt(), 13)
         }
-        val savedDuration = existing?.optInt("durationDays", 7) ?: 7
-        durationSpinner.setSelection(durationValues.indexOf(savedDuration).takeIf { it >= 0 } ?: 0)
-        durationSpinner.background = rounded(0xFFFFF3EE.toInt(), 13)
-        val dateHeading = TextView(this).apply {
-            text = "Campaign schedule and pricing"
-            textSize = 12f; setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(0xFF53647A.toInt()); setPadding(dp(2), dp(5), 0, dp(7))
-        }
-        body.addView(advertiser, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
-        body.addView(destination, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
-        body.addView(dateHeading)
-        body.addView(TextView(this).apply {
-            text = "Choose a start date and campaign duration. The end date will be calculated automatically."
-            textSize = 11f; setTextColor(0xFF8793A3.toInt()); setPadding(dp(2), 0, 0, dp(8))
-        })
         val dateRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val start = datePickerField("START DATE", startDateValue) { startDateValue = it }
-        dateRow.addView(start, LinearLayout.LayoutParams(0, dp(76), 1f).apply { marginEnd = dp(6) })
-        dateRow.addView(durationSpinner, LinearLayout.LayoutParams(0, dp(76), 1f).apply { marginStart = dp(6) })
-        body.addView(dateRow, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(12) })
-        val pick = button("Choose promotional image", false) { imagePicker.launch(arrayOf("image/*")) }
+        dateRow.addView(start, LinearLayout.LayoutParams(0, dp(76), 1f))
+        dateRow.addView(durationInfo, LinearLayout.LayoutParams(0, dp(76), 1f).apply { marginStart = dp(6) })
+        body.addView(dateRow, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(12) })        val pick = button("Choose promotional image", false) { imagePicker.launch(arrayOf("image/*")) }
         body.addView(pick, LinearLayout.LayoutParams(-1, dp(44)))
         imageStatus = TextView(this).apply {
             text = if (selectedImageData.isNotBlank()) "Promotional image attached" else "Image optional — JPG or PNG recommended"
@@ -331,7 +322,7 @@ class FoxAdsManagerActivity : ComponentActivity() {
                 val item = existing ?: JSONObject().put("id", UUID.randomUUID().toString()).put("impressions", 0).put("clicks", 0)
                 item.put("title", cleanTitle).put("advertiser", cleanAdvertiser).put("destination", cleanUrl)
                     .put("startDate", startDateValue).put("endDate", "")
-                    .put("durationDays", durationValues[durationSpinner.selectedItemPosition])
+                    .put("durationDays", 0)
                     .put("requestedEnabled", enabled.isChecked).put("enabled", false)
                     .put("imageData", selectedImageData).put("cloudStatus", "Uploading")
                 if (existing == null) campaigns.put(item)
@@ -344,15 +335,11 @@ class FoxAdsManagerActivity : ComponentActivity() {
                     try {
                         FoxCampaignCloud.submit(this@FoxAdsManagerActivity, item)
                         updateCloudStatus(campaignId, "Awaiting payment")
-                        val checkout = FoxCampaignCloud.initializePayment(
-                            this@FoxAdsManagerActivity, campaignId, item.optInt("durationDays", 7)
-                        )
-                        updateCloudStatus(campaignId, "Payment initiated")
+                        updateCloudStatus(campaignId, "Awaiting payment")
                         runOnUiThread {
                             if (!isFinishing) {
                                 renderCampaigns()
-                                toast("Opening secure Paystack checkout…")
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkout.optString("authorization_url"))))
+                                startPayment(item)
                             }
                         }
                     } catch (error: Exception) {
