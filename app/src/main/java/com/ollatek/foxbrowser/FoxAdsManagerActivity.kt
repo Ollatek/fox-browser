@@ -84,7 +84,7 @@ class FoxAdsManagerActivity : ComponentActivity() {
                 for (i in 0 until campaigns.length()) {
                     val item = campaigns.optJSONObject(i) ?: continue
                     val state = item.optString("cloudStatus")
-                    if (state == "Pending approval" || state == "Approved") continue
+                    if (state in listOf("Pending approval", "Approved", "Awaiting payment", "Payment initiated", "Awaiting payment setup", "Payment setup failed")) continue
                     try {
                         FoxCampaignCloud.submit(this@FoxAdsManagerActivity, item)
                         item.put("cloudStatus", "Pending approval")
@@ -146,14 +146,12 @@ class FoxAdsManagerActivity : ComponentActivity() {
             })
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             val isPending = item.optString("cloudStatus") != "Approved"
-            val toggle = button(if (isPending) "Pending review" else "Managed by admin", false) {
-                if (!isPending) {
-                    item.put("enabled", !item.optBoolean("enabled", true))
-                    saveCampaigns(campaigns)
-                    renderCampaigns()
-                }
+            val toggle = if (isPending) {
+                button("Pay / retry", true) { startPayment(item) }
+            } else {
+                button("Managed by admin", false) { }
             }
-            toggle.isEnabled = false
+            if (!isPending) toggle.isEnabled = false
             controls.addView(toggle, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(6) })
             controls.addView(button("Delete", false) {
                 AlertDialog.Builder(this@FoxAdsManagerActivity).setTitle("Delete campaign?")
@@ -177,6 +175,43 @@ class FoxAdsManagerActivity : ComponentActivity() {
             card.addView(controls)
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
+    }
+
+    private fun startPayment(item: JSONObject) {
+        val campaignId = item.optString("id")
+        val startDate = item.optString("startDate")
+        if (startDate.isBlank() || startDate == "null") {
+            toast("Edit this campaign and choose its start date before paying.")
+            showEditor(item)
+            return
+        }
+        val options = arrayOf("7 days — ₦5,000", "14 days — ₦9,000", "30 days — ₦15,000")
+        val values = intArrayOf(7, 14, 30)
+        val current = values.indexOf(item.optInt("durationDays", 7)).takeIf { it >= 0 } ?: 0
+        AlertDialog.Builder(this).setTitle("Choose campaign duration")
+            .setSingleChoiceItems(options, current, null)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue to payment") { dialog, _ ->
+                val selected = (dialog as AlertDialog).listView.checkedItemPosition.coerceIn(0, 2)
+                val duration = values[selected]
+                item.put("durationDays", duration)
+                val all = readCampaigns()
+                for (i in 0 until all.length()) {
+                    val saved = all.optJSONObject(i) ?: continue
+                    if (saved.optString("id") == campaignId) saved.put("durationDays", duration)
+                }
+                saveCampaigns(all)
+                campaignExecutor.execute {
+                    try {
+                        val checkout = FoxCampaignCloud.initializePayment(this@FoxAdsManagerActivity, campaignId, duration)
+                        runOnUiThread {
+                            if (!isFinishing) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkout.optString("authorization_url"))))
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread { if (!isFinishing) toast(error.message ?: "Could not start payment.") }
+                    }
+                }
+            }.show()
     }
 
     private fun showEditor(existing: JSONObject?) {
