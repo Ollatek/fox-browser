@@ -70,6 +70,10 @@ internal object FoxCampaignCloud {
         request(context, "fox_sponsored_campaigns?on_conflict=id", "POST", body, authenticated = true)
     }
 
+    fun deletePending(context: Context, campaignId: String) {
+        request(context, "fox_sponsored_campaigns?id=eq.$campaignId", "DELETE", authenticated = true)
+    }
+
     fun fetchPublic(context: Context): JSONArray {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val raw = request(
