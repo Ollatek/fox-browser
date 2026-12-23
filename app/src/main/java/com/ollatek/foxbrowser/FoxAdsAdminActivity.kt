@@ -179,8 +179,14 @@ class FoxAdsAdminActivity : ComponentActivity() {
             if (status == "pending" || status == "approved") {
                 val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 if (status == "pending") {
-                    buttons.addView(actionButton("Approve", true) { confirmAction(item, "approved", "Approve this campaign?") },
-                        LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+                    if (paymentStatus == "PAID") {
+                        buttons.addView(actionButton("Approve", true) { confirmAction(item, "approved", "Approve this campaign?") },
+                            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+                    } else {
+                        val paymentRequired = actionButton("Payment required", false) { }
+                        paymentRequired.isEnabled = false
+                        buttons.addView(paymentRequired, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+                    }
                     buttons.addView(actionButton("Reject", false) { confirmAction(item, "rejected", "Reject this campaign?") },
                         LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) })
                 } else {
