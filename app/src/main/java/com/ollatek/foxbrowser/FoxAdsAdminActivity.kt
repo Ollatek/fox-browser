@@ -1,0 +1,231 @@
+package com.ollatek.foxbrowser
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+class FoxAdsAdminActivity : ComponentActivity() {
+    private val worker = Executors.newSingleThreadExecutor()
+    private lateinit var content: LinearLayout
+    private lateinit var summary: TextView
+    private var loading = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFFF3F6FA.toInt())
+            setPadding(dp(18), dp(16), dp(18), dp(18))
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val titleBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titleBox.addView(TextView(this).apply {
+            text = "Ad approval centre"; textSize = 22f; setTextColor(0xFF17263B.toInt()); setTypeface(null, Typeface.BOLD)
+        })
+        titleBox.addView(TextView(this).apply {
+            text = "Review and manage Fox sponsored campaigns"; textSize = 12f; setTextColor(0xFF7D899A.toInt()); setPadding(0, dp(4), 0, 0)
+        })
+        header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(actionButton("Refresh", false) { loadCampaigns() }, LinearLayout.LayoutParams(dp(92), dp(40)))
+        root.addView(header)
+        summary = TextView(this).apply {
+            text = "Connecting to the Fox advertising network…"
+            textSize = 12f; setTextColor(0xFF76512B.toInt()); setPadding(dp(13), dp(12), dp(13), dp(12))
+            background = rounded(0xFFFFF1D9.toInt(), 13)
+        }
+        root.addView(summary, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(12) })
+        val scroll = ScrollView(this)
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+        loadCampaigns()
+    }
+
+    private fun loadCampaigns() {
+        if (loading) return
+        loading = true
+        summary.text = "Checking administrator permissions and loading campaigns…"
+        worker.execute {
+            try {
+                val session = FoxAuth.refresh(this@FoxAdsAdminActivity)
+                if (session == null) {
+                    runOnUiThread {
+                        loading = false
+                        showAccessMessage("Sign in to your Fox account to access campaign approvals.", true)
+                    }
+                    return@execute
+                }
+                val isAdmin = FoxCampaignCloud.isCampaignAdmin(this@FoxAdsAdminActivity)
+                if (!isAdmin) {
+                    runOnUiThread {
+                        loading = false
+                        showAccessMessage("This Fox account has not been granted administrator access yet. Ask the project owner to add your account to the Fox campaign administrators list.", false)
+                    }
+                    return@execute
+                }
+                val campaigns = FoxCampaignCloud.fetchAdminCampaigns(this@FoxAdsAdminActivity)
+                runOnUiThread {
+                    loading = false
+                    renderCampaigns(campaigns)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    loading = false
+                    showAccessMessage(error.message ?: "Could not load campaign approvals. Check your connection and try again.", false)
+                }
+            }
+        }
+    }
+
+    private fun showAccessMessage(message: String, signIn: Boolean) {
+        summary.text = message
+        content.removeAllViews()
+        content.addView(TextView(this).apply {
+            text = if (signIn) "Fox account sign-in required" else "Administrator access required"
+            textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(0xFF17263B.toInt())
+            setPadding(0, dp(18), 0, dp(8))
+        })
+        content.addView(TextView(this).apply {
+            text = if (signIn) "Sign in with the Fox account that should manage advertising approvals. After signing in, return here and tap Refresh."
+                else "The approval dashboard is protected by Supabase Row Level Security. A normal Fox account cannot approve, reject or activate campaigns."
+            textSize = 13f; setTextColor(0xFF66758A.toInt()); setPadding(0, 0, 0, dp(16))
+        })
+        if (signIn) content.addView(actionButton("Sign in to Fox account", true) {
+            startActivity(Intent(this, FoxAccountActivity::class.java))
+        }, LinearLayout.LayoutParams(-1, dp(46)))
+        content.addView(actionButton("Try again", false) { loadCampaigns() }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(9) })
+    }
+
+    private fun renderCampaigns(campaigns: JSONArray) {
+        content.removeAllViews()
+        var pending = 0
+        var approved = 0
+        var rejected = 0
+        var impressions = 0L
+        var clicks = 0L
+        for (i in 0 until campaigns.length()) {
+            val item = campaigns.optJSONObject(i) ?: continue
+            when (item.optString("status")) {
+                "pending" -> pending++
+                "approved" -> approved++
+                "rejected" -> rejected++
+            }
+            impressions += item.optLong("impressions")
+            clicks += item.optLong("clicks")
+        }
+        summary.text = "$pending awaiting review  •  $approved approved  •  $rejected rejected\n$impressions impressions  •  $clicks clicks"
+        if (campaigns.length() == 0) {
+            content.addView(TextView(this).apply {
+                text = "No campaigns have been submitted yet."
+                textSize = 15f; setTextColor(0xFF66758A.toInt()); gravity = Gravity.CENTER
+                setPadding(dp(12), dp(42), dp(12), dp(42))
+            })
+            return
+        }
+        for (i in 0 until campaigns.length()) {
+            val item = campaigns.optJSONObject(i) ?: continue
+            val status = item.optString("status", "pending")
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = rounded(0xFFFFFFFF.toInt(), 15)
+                elevation = dp(2).toFloat()
+            }
+            val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            top.addView(TextView(this).apply {
+                text = item.optString("title", "Untitled promotion")
+                textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(0xFF17263B.toInt())
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            top.addView(TextView(this).apply {
+                text = status.uppercase()
+                textSize = 10f; setTypeface(null, Typeface.BOLD)
+                setTextColor(when (status) { "approved" -> 0xFF16804A.toInt(); "rejected" -> 0xFFB42318.toInt(); else -> 0xFFB76A13.toInt() })
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                background = rounded(when (status) { "approved" -> 0xFFE7F6ED.toInt(); "rejected" -> 0xFFFDECEC.toInt(); else -> 0xFFFFF2DC.toInt() }, 20)
+            })
+            card.addView(top)
+            addInfo(card, item.optString("advertiser"))
+            addInfo(card, item.optString("destination"))
+            val start = item.optString("start_date").takeIf { it.isNotBlank() && it != "null" } ?: "Not set"
+            val end = item.optString("end_date").takeIf { it.isNotBlank() && it != "null" } ?: "Not set"
+            addInfo(card, "Schedule: $start to $end")
+            addInfo(card, "Performance: ${item.optLong("impressions")} impressions  •  ${item.optLong("clicks")} clicks")
+            addInfo(card, "Submitted by: ${item.optString("owner_id")}")
+            if (status == "pending" || status == "approved") {
+                val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                if (status == "pending") {
+                    buttons.addView(actionButton("Approve", true) { confirmAction(item, "approved", "Approve this campaign?") },
+                        LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+                    buttons.addView(actionButton("Reject", false) { confirmAction(item, "rejected", "Reject this campaign?") },
+                        LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) })
+                } else {
+                    buttons.addView(actionButton(if (item.optBoolean("enabled")) "Pause campaign" else "Activate campaign", false) {
+                        confirmAction(item, if (item.optBoolean("enabled")) "paused" else "approved",
+                            if (item.optBoolean("enabled")) "Pause this campaign?" else "Activate this campaign?")
+                    }, LinearLayout.LayoutParams(-1, dp(42)))
+                }
+                card.addView(buttons, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(12) })
+            }
+            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(11) })
+        }
+    }
+
+    private fun confirmAction(item: JSONObject, action: String, question: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Confirm campaign action")
+            .setMessage(question + "\n\n" + item.optString("title"))
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ ->
+                summary.text = "Updating campaign…"
+                worker.execute {
+                    try {
+                        FoxCampaignCloud.moderateCampaign(this@FoxAdsAdminActivity, item.optString("id"), action)
+                        val refreshed = FoxCampaignCloud.fetchAdminCampaigns(this@FoxAdsAdminActivity)
+                        runOnUiThread { renderCampaigns(refreshed); toast("Campaign updated successfully.") }
+                    } catch (error: Exception) {
+                        runOnUiThread { toast(error.message ?: "Could not update campaign.") }
+                    }
+                }
+            }.show()
+    }
+
+    private fun addInfo(parent: LinearLayout, value: String) {
+        parent.addView(TextView(this).apply {
+            text = value; textSize = 11f; setTextColor(0xFF6C7A8D.toInt())
+            setPadding(0, dp(5), 0, 0)
+        })
+    }
+
+    private fun actionButton(label: String, primary: Boolean, action: () -> Unit) = Button(this).apply {
+        text = label; textSize = 12f; isAllCaps = false
+        setTextColor(if (primary) 0xFFFFFFFF.toInt() else 0xFF34445A.toInt())
+        background = rounded(if (primary) 0xFFE5683D.toInt() else 0xFFE5EAF0.toInt(), 11)
+        setOnClickListener { action() }
+    }
+
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        worker.shutdownNow()
+        super.onDestroy()
+    }
+}
