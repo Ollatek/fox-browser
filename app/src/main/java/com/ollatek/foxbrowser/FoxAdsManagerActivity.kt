@@ -30,8 +30,10 @@ import java.util.Date
 import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.Executors
 
 class FoxAdsManagerActivity : ComponentActivity() {
+    private val campaignExecutor = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
     private lateinit var list: LinearLayout
     private var selectedImageData = ""
@@ -58,7 +60,7 @@ class FoxAdsManagerActivity : ComponentActivity() {
         header.addView(TextView(this).apply { text = "×"; textSize = 27f; gravity = Gravity.CENTER; setTextColor(0xFF5B687A.toInt()); setOnClickListener { finish() } }, LinearLayout.LayoutParams(dp(40), dp(42)))
         root.addView(header)
         root.addView(TextView(this).apply {
-            text = "Campaigns are stored on this device in this first version. Cloud publishing to every Fox Browser user will be connected separately."
+            text = "Campaigns are submitted to the Fox advertising network from your signed-in Fox account. New submissions stay pending until approved; only approved campaigns appear to Fox Browser users."
             textSize = 11f; setTextColor(0xFF76512B.toInt()); setPadding(dp(12), dp(11), dp(12), dp(11))
             background = rounded(0xFFFFF1D9.toInt(), 12)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(12) })
@@ -70,6 +72,43 @@ class FoxAdsManagerActivity : ComponentActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         renderCampaigns()
+        syncLocalCampaignsToCloud()
+    }
+
+    private fun syncLocalCampaignsToCloud() {
+        campaignExecutor.execute {
+            try {
+                if (FoxAuth.refresh(this@FoxAdsManagerActivity) == null) return@execute
+                val campaigns = readCampaigns()
+                var changed = false
+                for (i in 0 until campaigns.length()) {
+                    val item = campaigns.optJSONObject(i) ?: continue
+                    val state = item.optString("cloudStatus")
+                    if (state == "Pending approval" || state == "Approved") continue
+                    try {
+                        FoxCampaignCloud.submit(this@FoxAdsManagerActivity, item)
+                        item.put("cloudStatus", "Pending approval")
+                        changed = true
+                    } catch (_: Exception) {
+                        item.put("cloudStatus", "Sync failed")
+                        changed = true
+                    }
+                }
+                if (changed) {
+                    saveCampaigns(campaigns)
+                    runOnUiThread { if (!isFinishing) renderCampaigns() }
+                }
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun updateCloudStatus(campaignId: String, status: String) {
+        val campaigns = readCampaigns()
+        for (i in 0 until campaigns.length()) {
+            val item = campaigns.optJSONObject(i) ?: continue
+            if (item.optString("id") == campaignId) item.put("cloudStatus", status)
+        }
+        saveCampaigns(campaigns)
     }
 
     private fun renderCampaigns() {
@@ -95,7 +134,7 @@ class FoxAdsManagerActivity : ComponentActivity() {
             info.addView(TextView(this).apply { text = item.optString("title", "Untitled campaign"); textSize = 15f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(0xFF1B2A40.toInt()) })
             info.addView(TextView(this).apply {
                 val status = if (item.optBoolean("enabled", true)) "Enabled" else "Paused"
-                text = "${item.optString("advertiser")}  •  $status"
+                text = "${item.optString("advertiser")}  •  $status  •  ${item.optString("cloudStatus", "Not submitted")}"
                 textSize = 11f; setTextColor(0xFF8793A3.toInt()); setPadding(0, dp(5), 0, 0)
             })
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
@@ -106,9 +145,16 @@ class FoxAdsManagerActivity : ComponentActivity() {
                 textSize = 11f; setTextColor(0xFF69788D.toInt()); setPadding(0, dp(11), 0, dp(7))
             })
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            controls.addView(button(if (item.optBoolean("enabled", true)) "Pause" else "Enable", false) {
-                item.put("enabled", !item.optBoolean("enabled", true)); saveCampaigns(campaigns); renderCampaigns()
-            }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(6) })
+            val isPending = item.optString("cloudStatus") != "Approved"
+            val toggle = button(if (isPending) "Pending review" else if (item.optBoolean("enabled", true)) "Pause" else "Enable", false) {
+                if (!isPending) {
+                    item.put("enabled", !item.optBoolean("enabled", true))
+                    saveCampaigns(campaigns)
+                    renderCampaigns()
+                }
+            }
+            toggle.isEnabled = !isPending
+            controls.addView(toggle, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(6) })
             controls.addView(button("Delete", false) {
                 AlertDialog.Builder(this@FoxAdsManagerActivity).setTitle("Delete campaign?")
                     .setMessage("This promotion will be removed from this device.")
@@ -212,7 +258,7 @@ class FoxAdsManagerActivity : ComponentActivity() {
             textSize = 11f; setTextColor(0xFF77869A.toInt()); setPadding(0, dp(7), 0, dp(4))
         }
         body.addView(imageStatus)
-        val enabled = CheckBox(this).apply { text = "Campaign enabled"; isChecked = existing?.optBoolean("enabled", true) ?: true; textSize = 13f }
+        val enabled = CheckBox(this).apply { text = "Request activation after approval"; isChecked = existing?.optBoolean("requestedEnabled", true) ?: true; textSize = 13f }
         body.addView(enabled)
         val scroll = ScrollView(this).apply { addView(body) }
         val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "New campaign" else "Edit campaign")
@@ -231,11 +277,37 @@ class FoxAdsManagerActivity : ComponentActivity() {
                 val campaigns = readCampaigns()
                 val item = existing ?: JSONObject().put("id", UUID.randomUUID().toString()).put("impressions", 0).put("clicks", 0)
                 item.put("title", cleanTitle).put("advertiser", cleanAdvertiser).put("destination", cleanUrl)
-                    .put("startDate", startDateValue).put("endDate", endDateValue).put("enabled", enabled.isChecked)
-                    .put("imageData", selectedImageData)
+                    .put("startDate", startDateValue).put("endDate", endDateValue)
+                    .put("requestedEnabled", enabled.isChecked).put("enabled", false)
+                    .put("imageData", selectedImageData).put("cloudStatus", "Uploading")
                 if (existing == null) campaigns.put(item)
                 saveCampaigns(campaigns)
-                dialog.dismiss(); renderCampaigns(); toast("Campaign saved on this device")
+                val campaignId = item.optString("id")
+                dialog.dismiss()
+                renderCampaigns()
+                toast("Submitting campaign to the Fox advertising network…")
+                campaignExecutor.execute {
+                    try {
+                        FoxCampaignCloud.submit(this@FoxAdsManagerActivity, item)
+                        updateCloudStatus(campaignId, "Pending approval")
+                        runOnUiThread {
+                            if (!isFinishing) {
+                                renderCampaigns()
+                                toast("Campaign submitted. It will appear after approval.")
+                            }
+                        }
+                    } catch (error: Exception) {
+                        val detail = error.message ?: "Cloud submission failed"
+                        updateCloudStatus(campaignId, if (detail.contains("Sign in", true)) "Sign in required" else "Sync failed")
+                        runOnUiThread {
+                            if (!isFinishing) {
+                                renderCampaigns()
+                                toast("Saved on this phone, but not submitted: " + detail)
+                                if (detail.contains("Sign in", true)) startActivity(Intent(this@FoxAdsManagerActivity, FoxAccountActivity::class.java))
+                            }
+                        }
+                    }
+                }
             }
         }
         dialog.show()
