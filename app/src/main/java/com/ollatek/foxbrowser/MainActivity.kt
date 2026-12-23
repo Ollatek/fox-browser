@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
     private val homeUrl = "https://fox.browser/home"
     private val browserPrefs by lazy { getSharedPreferences("fox_browser_data", MODE_PRIVATE) }
     private val newsExecutor = Executors.newSingleThreadExecutor()
+    private val campaignExecutor = Executors.newSingleThreadExecutor()
     private val syncExecutor = Executors.newSingleThreadExecutor()
     private val syncHandler = Handler(Looper.getMainLooper())
     @Volatile private var cloudSyncInProgress = false
@@ -762,16 +763,15 @@ class MainActivity : ComponentActivity() {
                     // that restriction is imposed by Google, not by this browser.
                     if (targetUri.scheme == "fox" && targetUri.host == "sponsored") {
                         val campaignId = targetUri.getQueryParameter("id").orEmpty()
-                        val array = JSONArray(browserPrefs.getString("sponsored_campaigns", "[]") ?: "[]")
+                        val array = JSONArray(browserPrefs.getString("remote_sponsored_campaigns", "[]") ?: "[]")
                         var destination = ""
                         for (i in 0 until array.length()) {
                             val item = array.optJSONObject(i) ?: continue
-                            if (item.optString("id") == campaignId && item.optBoolean("enabled", true)) {
-                                item.put("clicks", item.optInt("clicks") + 1)
+                            if (item.optString("id") == campaignId) {
                                 destination = item.optString("destination")
+                                break
                             }
                         }
-                        browserPrefs.edit().putString("sponsored_campaigns", array.toString()).apply()
                         if (destination.startsWith("https://") || destination.startsWith("http://")) view?.loadUrl(destination)
                         else { Toast.makeText(this@MainActivity, "This promotion is no longer available", Toast.LENGTH_SHORT).show(); loadHomePage() }
                         return true
@@ -1004,23 +1004,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun activeSponsoredCampaigns(): List<JSONObject> {
-        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-        val array = JSONArray(browserPrefs.getString("sponsored_campaigns", "[]") ?: "[]")
+        val array = JSONArray(browserPrefs.getString("remote_sponsored_campaigns", "[]") ?: "[]")
         val active = mutableListOf<JSONObject>()
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
-            if (!item.optBoolean("enabled", true)) continue
-            val start = item.optString("startDate")
-            val end = item.optString("endDate")
-            if (start.isNotBlank() && today < start) continue
-            if (end.isNotBlank() && today > end) continue
             val destination = item.optString("destination")
             if (!destination.startsWith("https://") && !destination.startsWith("http://")) continue
-            item.put("impressions", item.optInt("impressions") + 1)
             active.add(item)
         }
-        if (active.isNotEmpty()) browserPrefs.edit().putString("sponsored_campaigns", array.toString()).apply()
         return active
+    }
+
+    private fun refreshRemoteCampaigns() {
+        campaignExecutor.execute {
+            try {
+                val campaigns = FoxCampaignCloud.fetchPublic(this@MainActivity)
+                browserPrefs.edit().putString("remote_sponsored_campaigns", campaigns.toString()).apply()
+                runOnUiThread {
+                    val current = activeTab?.webView
+                    if (!isFinishing && current != null && (current.url == homeUrl || current.url.isNullOrBlank())) {
+                        loadHomeInto(current)
+                    }
+                }
+            } catch (_: Exception) {
+                // Keep the last successful cloud campaign cache when temporarily offline.
+            }
+        }
     }
 
     private fun loadHomePage() {
@@ -1028,6 +1037,7 @@ class MainActivity : ComponentActivity() {
         if (BrowserPrefs.homeMode(this) == "Custom website" && BrowserPrefs.customHome(this).isNotBlank()) {
             webView.loadUrl(BrowserPrefs.customHome(this))
         } else {
+            refreshRemoteCampaigns()
             loadHomeInto(webView)
         }
     }
