@@ -1,0 +1,100 @@
+package com.ollatek.foxbrowser
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+internal object FoxCampaignCloud {
+    private const val BASE = "https://yhqlbdpgdadapdqvcohp.supabase.co"
+    private const val API_KEY = "sb_publishable_F70KK0D8ieZ9vW6soqEKQw_r1_hYyCq"
+
+    private fun request(context: Context, path: String, method: String = "GET", body: JSONObject? = null, authenticated: Boolean = false): String {
+        val connection = URL("$BASE/rest/v1/$path").openConnection() as HttpURLConnection
+        connection.requestMethod = method
+        connection.connectTimeout = 15000
+        connection.readTimeout = 20000
+        connection.setRequestProperty("apikey", API_KEY)
+        connection.setRequestProperty("Accept", "application/json")
+        if (authenticated) {
+            val session = FoxAuth.refresh(context) ?: error("Sign in to your Fox account before submitting a campaign.")
+            val token = session.optString("access_token")
+            if (token.isBlank()) error("Your Fox account session is incomplete. Please sign in again.")
+            connection.setRequestProperty("Authorization", "Bearer $token")
+        }
+        if (body != null) {
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Prefer", "resolution=merge-duplicates,return=representation")
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        }
+        try {
+            val status = connection.responseCode
+            val raw = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                val message = try {
+                    val error = JSONObject(raw)
+                    error.optString("message", error.optString("hint", "HTTP $status"))
+                } catch (_: Exception) { "HTTP $status" }
+                error(message)
+            }
+            return raw
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun submit(context: Context, campaign: JSONObject) {
+        val session = FoxAuth.refresh(context) ?: error("Sign in to your Fox account before submitting a campaign.")
+        val userId = session.optString("user_id")
+        if (userId.isBlank()) error("Your Fox account session is incomplete. Please sign in again.")
+        val id = campaign.optString("id").ifBlank { error("Campaign ID is missing.") }
+        val start = campaign.optString("startDate").takeIf { it.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$")) }
+        val end = campaign.optString("endDate").takeIf { it.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$")) }
+        val body = JSONObject()
+            .put("id", id)
+            .put("owner_id", userId)
+            .put("title", campaign.optString("title"))
+            .put("advertiser", campaign.optString("advertiser"))
+            .put("destination", campaign.optString("destination"))
+            .put("start_date", start ?: JSONObject.NULL)
+            .put("end_date", end ?: JSONObject.NULL)
+            .put("image_data", campaign.optString("imageData"))
+            .put("status", "pending")
+            .put("enabled", false)
+        request(context, "fox_sponsored_campaigns?on_conflict=id", "POST", body, authenticated = true)
+    }
+
+    fun fetchPublic(context: Context): JSONArray {
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val raw = request(
+            context,
+            "fox_sponsored_campaigns?select=id,title,advertiser,destination,start_date,end_date,image_data,impressions,clicks&status=eq.approved&enabled=eq.true&order=created_at.desc"
+        )
+        val source = JSONArray(raw)
+        val active = JSONArray()
+        for (index in 0 until source.length()) {
+            val item = source.optJSONObject(index) ?: continue
+            val start = item.optString("start_date").takeIf { it.isNotBlank() && it != "null" }
+            val end = item.optString("end_date").takeIf { it.isNotBlank() && it != "null" }
+            if (start != null && today < start) continue
+            if (end != null && today > end) continue
+            active.put(JSONObject()
+                .put("id", item.optString("id"))
+                .put("title", item.optString("title"))
+                .put("advertiser", item.optString("advertiser"))
+                .put("destination", item.optString("destination"))
+                .put("startDate", start ?: "")
+                .put("endDate", end ?: "")
+                .put("imageData", item.optString("image_data"))
+                .put("impressions", item.optLong("impressions"))
+                .put("clicks", item.optLong("clicks")))
+        }
+        return active
+    }
+}
