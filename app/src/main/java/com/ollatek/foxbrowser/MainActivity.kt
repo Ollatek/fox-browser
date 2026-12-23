@@ -760,27 +760,27 @@ class MainActivity : ComponentActivity() {
                     // Keep Google sign-in navigation inside Fox Browser.
                     // Some Google OAuth flows may still reject embedded WebViews;
                     // that restriction is imposed by Google, not by this browser.
+                    if (targetUri.scheme == "fox" && targetUri.host == "sponsored") {
+                        val campaignId = targetUri.getQueryParameter("id").orEmpty()
+                        val array = JSONArray(browserPrefs.getString("sponsored_campaigns", "[]") ?: "[]")
+                        var destination = ""
+                        for (i in 0 until array.length()) {
+                            val item = array.optJSONObject(i) ?: continue
+                            if (item.optString("id") == campaignId && item.optBoolean("enabled", true)) {
+                                item.put("clicks", item.optInt("clicks") + 1)
+                                destination = item.optString("destination")
+                            }
+                        }
+                        browserPrefs.edit().putString("sponsored_campaigns", array.toString()).apply()
+                        if (destination.startsWith("https://") || destination.startsWith("http://")) view?.loadUrl(destination)
+                        else { Toast.makeText(this@MainActivity, "This promotion is no longer available", Toast.LENGTH_SHORT).show(); loadHomePage() }
+                        return true
+                    }
                     when (target) {
                         "fox://bookmarks" -> { showSavedPages(false); return true }
                         "fox://history" -> { showSavedPages(true); return true }
                         "fox://downloads" -> { showDownloads(); return true }
                         "fox://home" -> { loadHomePage(); return true }
-                        "fox://sponsored" -> {
-                            val campaignId = targetUri.getQueryParameter("id").orEmpty()
-                            val array = JSONArray(browserPrefs.getString("sponsored_campaigns", "[]") ?: "[]")
-                            var destination = ""
-                            for (i in 0 until array.length()) {
-                                val item = array.optJSONObject(i) ?: continue
-                                if (item.optString("id") == campaignId && item.optBoolean("enabled", true)) {
-                                    item.put("clicks", item.optInt("clicks") + 1)
-                                    destination = item.optString("destination")
-                                }
-                            }
-                            browserPrefs.edit().putString("sponsored_campaigns", array.toString()).apply()
-                            if (destination.startsWith("https://") || destination.startsWith("http://")) view?.loadUrl(destination)
-                            else { Toast.makeText(this@MainActivity, "This promotion is no longer available", Toast.LENGTH_SHORT).show(); loadHomePage() }
-                            return true
-                        }
                     }
                     // Open supported quick-access services in their installed Android
                     // apps. If no compatible app is installed, keep browsing in WebView.
