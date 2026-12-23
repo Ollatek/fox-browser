@@ -204,7 +204,8 @@ internal object FoxCampaignCloud {
         if (!isCampaignAdmin(context)) error("Administrator access is required.")
         return paymentAction(context, "update_pricing", "", reason = rows.toString())
     }
-\n    fun fetchPublic(context: Context): JSONArray {
+
+    fun fetchPublic(context: Context): JSONArray {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val raw = request(
             context,
