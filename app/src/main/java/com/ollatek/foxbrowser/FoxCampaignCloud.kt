@@ -194,7 +194,17 @@ internal object FoxCampaignCloud {
         return paymentAction(context, "check_refund", campaignId)
     }
 
-    fun fetchPublic(context: Context): JSONArray {
+
+    fun fetchPricing(context: Context, activeOnly: Boolean = true): JSONArray {
+        val filter = if (activeOnly) "&active=eq.true" else ""
+        return JSONArray(request(context, "fox_ad_pricing?select=duration_days,amount_kobo,currency,active&order=duration_days.asc$filter"))
+    }
+
+    fun savePricing(context: Context, rows: JSONArray): JSONObject {
+        if (!isCampaignAdmin(context)) error("Administrator access is required.")
+        return paymentAction(context, "update_pricing", "", reason = rows.toString())
+    }
+\n    fun fetchPublic(context: Context): JSONArray {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val raw = request(
             context,
