@@ -1322,7 +1322,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
             val sourceFeeds = mutableListOf<JSONArray>()
             fun publishAvailableHeadlines() {
                 val partial = JSONArray()
-                for (itemIndex in 0 until 15 {
+                for (itemIndex in 0 until 15) {
                     for (sourceItems in sourceFeeds) {
                         if (itemIndex < sourceItems.length()) partial.put(sourceItems.getJSONObject(itemIndex))
                     }
