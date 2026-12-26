@@ -1334,7 +1334,11 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
                     }
                 }
             }
-            feeds.parallelStream().forEach { feed ->
+            val feedPool = Executors.newFixedThreadPool(10)
+            val feedLatch = java.util.concurrent.CountDownLatch(feeds.size)
+            feeds.forEach { feed ->
+                feedPool.execute {
+                    try {
                 val source = feed.source
                 val feedUrl = feed.url
                 val region = feed.region
@@ -1438,7 +1442,13 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
                 }
                 sourceFeeds.add(sourceArticles)
                 publishAvailableHeadlines()
+                    } finally {
+                        feedLatch.countDown()
+                    }
+                }
             }
+            feedLatch.await()
+            feedPool.shutdown()
             // Round-robin sources so a prolific publisher cannot crowd out the others.
             for (itemIndex in 0 until 15) {
                 for (sourceItems in sourceFeeds) {
