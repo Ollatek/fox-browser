@@ -1121,12 +1121,10 @@ footer{text-align:center;color:#9aa1ae;font-size:10px;padding:26px 0 12px}
 <a class="site" href="https://www.tiktok.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=tiktok.com&sz=96" alt=""></div><span class="site-label">TikTok</span></a>
 <a class="site" href="https://chatgpt.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=chatgpt.com&sz=96" alt=""></div><span class="site-label">ChatGPT</span></a>
 </div>
-<div class="protection"><span class="shield">♢</span><span>You're protected</span></div>
-<section><h2 class="section-title">Continue</h2><div class="continue-list" id="fox-continue"><div class="empty-continue">Your recently visited pages will appear here.</div></div></section>
-<section>${sponsoredHtml}
+<section>
 <div class="news-head"><h2><span class="live-dot"></span>Latest news</h2><button class="refresh-news" onclick="setFoxNewsLoading();window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div>
 <div class="news-filters" id="news-category-tabs"><button class="news-filter active" onclick="filterFoxNews('For You',this)">For You</button><button class="news-filter" onclick="filterFoxNews('Short Video',this)">Short Video</button><button class="news-filter" onclick="filterFoxNews('Football',this)">Football</button><button class="news-filter" onclick="filterFoxNews('Novel',this)">Novel</button><button class="news-filter" onclick="filterFoxNews('Politics',this)">Politics</button><button class="news-filter" onclick="filterFoxNews('Society',this)">Society</button><button class="news-filter" onclick="filterFoxNews('Business',this)">Business</button></div>
-<div id="news-updated">Loading saved headlines…</div><div id="fox-news-list" class="news-list"><div class="news-state">Loading headlines…</div></div></section>
+<div id="news-updated">Loading saved headlines…</div><div id="fox-news-list" class="news-list"><div class="news-state">Loading headlines…</div></div>${sponsoredHtml}</section>
 <footer>FOX BROWSER · Made for everyday browsing</footer></main>
 <script>
 function setFoxNewsLoading(){const e=document.getElementById('news-updated');if(e)e.textContent='Checking for fresh headlines…'}
