@@ -1098,19 +1098,19 @@ class MainActivity : ComponentActivity() {
 .empty-continue{padding:18px;text-align:center;border:1px dashed #dfe3eb;border-radius:14px;color:#8991a1;font-size:12px;background:#fff}
 .sponsored-section{margin:0 0 30px}.sponsored-heading{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:700;margin:0 0 12px;color:#222239}.sponsored-heading span{font-size:9px;letter-spacing:.6px;color:#8b93a2;background:#eceff4;border-radius:6px;padding:5px 7px}.sponsored-list{display:grid;gap:10px}.sponsored-card{display:flex;align-items:center;gap:12px;padding:10px;background:#fff;border:1px solid #eceef3;border-radius:14px;text-decoration:none;color:#25263a;box-shadow:0 2px 7px #1d25330b;min-height:78px}.sponsored-image{width:68px;height:58px;object-fit:cover;border-radius:9px;background:#eef1f5;flex:none}.sponsored-copy{min-width:0;flex:1}.sponsored-copy b{display:block;font-size:13px;line-height:1.35}.sponsored-copy small{display:block;color:#8991a0;font-size:10px;margin-top:5px}.sponsored-arrow{font-size:23px;color:#e5683d}body.dark .sponsored-heading{color:#edf1f8}body.dark .sponsored-card{background:#1d293b;color:#edf1f8;border-color:#334155}body.dark .sponsored-heading span{background:#334155;color:#c5cfdd}
 .news-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}.news-head h2{margin:0}.live-dot{width:8px;height:8px;border-radius:50%;background:#e65342;display:inline-block;margin-right:7px;box-shadow:0 0 0 4px #e653421c}
-.refresh-news{border:0;background:#fff;color:#6c56b5;border-radius:20px;padding:9px 13px;font-weight:650;font-size:11px;box-shadow:0 2px 8px #1d25330a}.news-intro{margin:0 0 12px}.news-brand{font-size:20px;font-weight:850;letter-spacing:1.4px;color:#171b2b}.news-brand span{color:#f07836}.news-subtitle{font-size:11px;color:#8b93a2;margin-top:3px}.news-filters{display:flex;gap:8px;margin:0 -20px 13px;padding:0 20px 5px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.refresh-news{border:0;background:#fff;color:#6c56b5;border-radius:20px;padding:9px 13px;font-weight:650;font-size:11px;box-shadow:0 2px 8px #1d25330a}.news-intro{margin:0 0 12px}.news-brand-lockup{display:flex;align-items:center;gap:10px;min-height:58px}.news-brand-lockup .brand-emblem{width:58px;height:58px;object-fit:contain;display:block;flex:none;background:transparent}.news-brand{font-size:20px;font-weight:850;letter-spacing:1.4px;color:#171b2b}.news-brand span{color:#f07836}.news-subtitle{font-size:11px;color:#8b93a2;margin-top:3px}.news-filters{display:flex;gap:8px;margin:0 -20px 13px;padding:0 20px 5px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .news-filter{border:1px solid #e5e7ee;background:#fff;color:#626b7b;border-radius:20px;padding:8px 14px;font-size:11px;font-weight:650;white-space:nowrap}.news-filter.active{background:#25233e;color:#fff;border-color:#25233e}
 #news-updated{font-size:10px;color:#8790a0;margin:0 0 12px 2px}.news-list{display:block}.news-carousel{display:flex;gap:12px;overflow-x:auto;padding:0 1px 12px;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}.news-card{display:block;flex:0 0 78%;max-width:360px;scroll-snap-align:start;overflow:hidden;background:#fff;border:1px solid #eceef3;border-radius:16px;text-decoration:none;color:#25263a;box-shadow:0 3px 12px #1d25330b}
 .news-image-wrap{height:166px;position:relative;background:linear-gradient(135deg,#25233e,#69748b);overflow:hidden}.news-image{width:100%;height:100%;display:block;object-fit:cover}.news-image-fallback{height:100%;display:flex;align-items:center;justify-content:center;color:#dce8f5;font-size:36px}
 .news-image-label{position:absolute;left:11px;bottom:10px;background:#17172dcc;color:#fff;padding:6px 9px;border-radius:7px;font-size:9px;font-weight:700;letter-spacing:.6px}.news-content{padding:13px 14px 15px}.news-meta{color:#755ac1;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.35px;margin-bottom:7px}.news-card b{font-size:14px;line-height:1.45;display:block}.news-time{font-size:10px;color:#8991a0;margin-top:8px;display:block}.news-state{padding:17px;text-align:center;background:#fff;border:1px solid #eceef3;border-radius:14px;color:#8790a0;font-size:12px;line-height:1.5}
 footer{text-align:center;color:#9aa1ae;font-size:10px;padding:26px 0 12px}
-.news-carousel .news-card{flex-basis:82%;max-width:390px}.news-carousel .news-image-wrap{height:188px}.news-stream{display:grid;gap:10px}.news-stream .news-card{display:flex;flex-direction:row;align-items:stretch;min-height:108px;max-width:none}.news-stream .news-image-wrap{width:116px;height:auto;min-height:108px;flex:none}.news-stream .news-content{padding:10px 11px;min-width:0;display:flex;flex-direction:column;justify-content:center}.news-stream .news-card b{font-size:12px;line-height:1.35}.news-stream .news-meta{font-size:9px}.news-stream .news-time{font-size:9px}.news-card video{background:#101522}body.dark .news-intro .news-brand{color:#edf1f8}body.dark .news-subtitle{color:#aab5c5}body.dark{background:#111827;color:#edf1f8}body.dark .brand-name,body.dark .action-icon,body.dark .site,body.dark .section-title,body.dark .news-head h2{color:#edf1f8}body.dark .site-icon,body.dark .protection,body.dark .continue-card,body.dark .empty-continue,body.dark .news-card,body.dark .news-state,body.dark .news-filter,body.dark .refresh-news{background:#1d293b;color:#edf1f8;border-color:#334155;box-shadow:none}body.dark .continue-text small,body.dark .news-time,body.dark #news-updated{color:#aab5c5}body.dark .news-filter.active{background:#755ac1;border-color:#755ac1}
+.news-carousel .news-card{flex-basis:82%;max-width:390px}.news-carousel .news-image-wrap{height:188px}.news-stream{display:grid;gap:10px}.news-stream .news-card{display:flex;flex-direction:row;align-items:stretch;min-height:108px;max-width:none}.news-stream .news-image-wrap{width:116px;height:auto;min-height:108px;flex:none}.news-stream .news-content{padding:10px 11px;min-width:0;display:flex;flex-direction:column;justify-content:center}.news-stream .news-card b{font-size:12px;line-height:1.35}.news-stream .news-meta{font-size:9px}.news-stream .news-time{font-size:9px}.news-card video,.news-card iframe{background:#101522;border:0}.video-feed .news-stream{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.video-feed .news-stream .news-card{display:flex;flex-direction:column;min-height:0}.video-feed .news-stream .news-image-wrap{width:100%;height:132px;min-height:132px}.video-feed .news-stream .news-content{padding:9px;display:flex;flex-direction:column;justify-content:flex-start}.video-feed .news-stream .news-card b{font-size:11px;line-height:1.35}body.dark .news-intro .news-brand{color:#edf1f8}body.dark .news-subtitle{color:#aab5c5}body.dark{background:#111827;color:#edf1f8}body.dark .brand-name,body.dark .action-icon,body.dark .site,body.dark .section-title,body.dark .news-head h2{color:#edf1f8}body.dark .site-icon,body.dark .protection,body.dark .continue-card,body.dark .empty-continue,body.dark .news-card,body.dark .news-state,body.dark .news-filter,body.dark .refresh-news{background:#1d293b;color:#edf1f8;border-color:#334155;box-shadow:none}body.dark .continue-text small,body.dark .news-time,body.dark #news-updated{color:#aab5c5}body.dark .news-filter.active{background:#755ac1;border-color:#755ac1}
 @media(prefers-color-scheme:dark){body.system{background:#111827;color:#edf1f8}body.system .brand-name,body.system .action-icon,body.system .site,body.system .section-title,body.system .news-head h2{color:#edf1f8}body.system .site-icon,body.system .protection,body.system .continue-card,body.system .empty-continue,body.system .news-card,body.system .news-state,body.system .news-filter,body.system .refresh-news{background:#1d293b;color:#edf1f8;border-color:#334155;box-shadow:none}body.system .continue-text small,body.system .news-time,body.system #news-updated{color:#aab5c5}body.system .news-filter.active{background:#755ac1;border-color:#755ac1}}
 @media(max-width:370px){main{padding-left:14px;padding-right:14px}.site-icon{width:66px;height:66px}.brand-emblem{width:78px;height:78px}.brand-name{font-size:26px}}
 </style></head><body class="%THEME%">
 <main>
 <div class="top-actions"><a class="action-icon" href="fox://bookmarks" aria-label="Bookmarks">▤</a><span class="action-icon" aria-hidden="true">♧</span></div>
-<div class="news-intro"><div class="news-brand">FOX <span>DISCOVER</span></div><div class="news-subtitle">Stories that matter, updated for you</div></div>
+<div class="news-intro"><div class="news-brand-lockup"><img class="brand-emblem" src="https://appassets.androidplatform.net/assets/fox_browser_original_artwork.png" alt="Fox Browser logo"><div><div class="news-brand">FOX <span>DISCOVER</span></div><div class="news-subtitle">Stories that matter, updated for you</div></div></div></div>
 <div class="sites" id="fox-shortcuts" style="display:none">
 <a class="site" href="https://www.google.com"><div class="site-icon"><img src="https://www.google.com/s2/favicons?domain=google.com&sz=96" alt=""></div><span class="site-label">Google</span></a>
 <a class="site" href="https://www.wikipedia.org"><div class="site-icon"><span style="font-family:Georgia;font-size:35px;font-weight:400">W</span></div><span class="site-label">Wikipedia</span></a>
@@ -1123,7 +1123,7 @@ footer{text-align:center;color:#9aa1ae;font-size:10px;padding:26px 0 12px}
 </div>
 <section>
 <div class="news-head"><h2><span class="live-dot"></span>Latest news</h2><button class="refresh-news" onclick="setFoxNewsLoading();window.FoxNews&&FoxNews.refresh()">↻ Refresh</button></div>
-<div class="news-filters" id="news-category-tabs"><button class="news-filter active" onclick="filterFoxNews('For You',this)">For You</button><button class="news-filter" onclick="filterFoxNews('Short Video',this)">Short Video</button><button class="news-filter" onclick="filterFoxNews('Football',this)">Football</button><button class="news-filter" onclick="filterFoxNews('Novel',this)">Novel</button><button class="news-filter" onclick="filterFoxNews('Politics',this)">Politics</button><button class="news-filter" onclick="filterFoxNews('Society',this)">Society</button><button class="news-filter" onclick="filterFoxNews('Business',this)">Business</button></div>
+<div class="news-filters" id="news-category-tabs"><button class="news-filter active" onclick="filterFoxNews('For You',this)">For You</button><button class="news-filter" onclick="filterFoxNews('Short Video',this)">Short Video</button><button class="news-filter" onclick="filterFoxNews('Football',this)">Football</button><button class="news-filter" onclick="filterFoxNews('Novel',this)">Novel</button><button class="news-filter" onclick="filterFoxNews('Politics',this)">Politics</button><button class="news-filter" onclick="filterFoxNews('Society',this)">Society</button><button class="news-filter" onclick="filterFoxNews('Business',this)">Business</button><button class="news-filter" onclick="filterFoxNews('Technology',this)">Technology</button><button class="news-filter" onclick="filterFoxNews('Science',this)">Science</button><button class="news-filter" onclick="filterFoxNews('Education',this)">Education</button><button class="news-filter" onclick="filterFoxNews('Entertainment',this)">Entertainment</button></div>
 <div id="news-updated">Loading saved headlines…</div><div id="fox-news-list" class="news-list"><div class="news-state">Loading headlines…</div></div>${sponsoredHtml}</section>
 <footer>FOX BROWSER · Made for everyday browsing</footer></main>
 <script>
@@ -1135,11 +1135,11 @@ function addShortcut(){let u=prompt('Enter website address (for example, https:/
 function renderCustom(){const grid=document.getElementById('fox-shortcuts');if(!grid)return;let saved=[];try{saved=JSON.parse(localStorage.getItem('fox_custom_shortcuts')||'[]')}catch(e){}grid.querySelectorAll('.custom-shortcut').forEach(n=>n.remove());saved.slice(0,8).forEach(item=>{const a=document.createElement('a');a.className='site custom-shortcut';a.href=item.url;const icon=document.createElement('div');icon.className='site-icon';icon.textContent=(item.title.charAt(0)||'W').toUpperCase();const label=document.createElement('span');label.className='site-label';label.textContent=item.title;a.append(icon,label);grid.insertBefore(a,grid.lastElementChild)})}
 const add=document.createElement('a');add.className='site';add.href='#';add.onclick=e=>{e.preventDefault();addShortcut()};const ai=document.createElement('div');ai.className='site-icon add-icon';ai.textContent='+';const al=document.createElement('span');al.className='site-label';al.textContent='Add shortcut';add.append(ai,al);document.getElementById('fox-shortcuts').appendChild(add);renderCustom();
 window.foxNewsItems=[];window.foxNewsRegion='For You';
-function foxCategory(item){const text=((item.title||'')+' '+(item.source||'')+' '+(item.category||'')).toLowerCase();if(item.video)return 'Short Video';if(item.category&&item.category!=='For You')return item.category;if(/football|soccer|premier league|champions league|super eagles|fifa|afcon|goalkeeper|striker/.test(text))return 'Football';if(/novel|book|author|literature|fiction|poetry|writer|reading/.test(text))return 'Novel';if(/politic|election|president|governor|senate|minister|parliament|policy|assembly/.test(text))return 'Politics';if(/business|market|econom|bank|naira|stocks|company|trade|investment|finance|entrepreneur/.test(text))return 'Business';if(/community|education|school|health|society|crime|court|family|people|culture|university/.test(text))return 'Society';return 'For You'}
+function foxCategory(item){const text=((item.title||'')+' '+(item.source||'')+' '+(item.category||'')).toLowerCase();if(item.video||item.videoId)return 'Short Video';if(item.category&&item.category!=='For You')return item.category;if(/football|soccer|premier league|champions league|super eagles|fifa|afcon|goalkeeper|striker/.test(text))return 'Football';if(/novel|book|author|literature|fiction|poetry|writer|reading/.test(text))return 'Novel';if(/politic|election|president|governor|senate|minister|parliament|policy|assembly/.test(text))return 'Politics';if(/business|market|econom|bank|naira|stocks|company|trade|investment|finance|entrepreneur/.test(text))return 'Business';if(/technology|artificial intelligence|\bai\b|software|smartphone|cyber|robot|internet|digital/.test(text))return 'Technology';if(/science|space|nasa|research|physics|biology|climate|discovery/.test(text))return 'Science';if(/education|learning|tutorial|university|school|course|student/.test(text))return 'Education';if(/entertainment|movie|film|music|celebrity|actor|actress/.test(text))return 'Entertainment';if(/community|health|society|crime|court|family|people|culture/.test(text))return 'Society';return 'For You'}
 function filterFoxNews(category,button){window.foxNewsRegion=category;document.querySelectorAll('.news-filter').forEach(b=>b.classList.remove('active'));if(button)button.classList.add('active');renderFoxNews(window.foxNewsItems)}
 setInterval(()=>{if(window.FoxNews)window.FoxNews.refresh()},60000);
-function makeFoxNewsCard(item,compact){const card=document.createElement('a');card.className='news-card'+(compact?' compact':'');card.href='#';card.addEventListener('click',e=>{if(item.video)return;e.preventDefault();if(window.FoxNews)window.FoxNews.openArticle(item.url||'',item.title||'',item.source||'World News',item.published||'',item.image||'')});const wrap=document.createElement('div');wrap.className='news-image-wrap';if(item.video){const video=document.createElement('video');video.className='news-image';video.src=item.video;video.poster=item.image||'';video.controls=true;video.playsInline=true;video.preload='none';wrap.appendChild(video)}else if(item.image){const img=document.createElement('img');img.className='news-image';img.src=item.image;img.alt=item.title||'News photograph';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>{wrap.innerHTML='<div class="news-image-fallback">🌍</div>'};wrap.appendChild(img)}else wrap.innerHTML='<div class="news-image-fallback">🌍</div>';const tag=document.createElement('span');tag.className='news-image-label';tag.textContent=(item.region||'World').toUpperCase()+' · '+foxCategory(item).toUpperCase();wrap.appendChild(tag);const content=document.createElement('div');content.className='news-content';const meta=document.createElement('div');meta.className='news-meta';meta.textContent=(item.region==='Nigeria'?'🇳🇬 Nigeria · ':'🌍 World · ')+(item.source||'News');const title=document.createElement('b');title.textContent=item.title||'News update';const time=document.createElement('span');time.className='news-time';time.textContent=item.published||'Latest update';content.append(meta,title,time);card.append(wrap,content);return card}
-function renderFoxNews(items){const el=document.getElementById('fox-news-list');if(!el)return;if(!items||!items.length){if(!el.children.length)el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return}window.foxNewsItems=items;const visible=window.foxNewsRegion==='For You'?items:items.filter(item=>foxCategory(item)===window.foxNewsRegion);el.innerHTML='';const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Updated '+new Date().toLocaleTimeString();if(!visible.length){el.innerHTML='<div class="news-state">No '+window.foxNewsRegion+' stories are available right now. New stories appear as our news sources publish them.</div>';return}const carousel=document.createElement('div');carousel.className='news-carousel';visible.slice(0,3).forEach(item=>carousel.appendChild(makeFoxNewsCard(item,false)));el.appendChild(carousel);const stream=document.createElement('div');stream.className='news-stream';visible.slice(3,18).forEach(item=>stream.appendChild(makeFoxNewsCard(item,true)));if(stream.children.length)el.appendChild(stream)}
+function makeFoxNewsCard(item,compact){const card=document.createElement('a');card.className='news-card'+(compact?' compact':'');card.href='#';card.addEventListener('click',e=>{if(item.video||item.videoId)return;e.preventDefault();if(window.FoxNews)window.FoxNews.openArticle(item.url||'',item.title||'',item.source||'World News',item.published||'',item.image||'')});const wrap=document.createElement('div');wrap.className='news-image-wrap';if(item.videoId){const frame=document.createElement('iframe');frame.className='news-image';frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(item.videoId)+'?playsinline=1&rel=0';frame.title=item.title||'Fox Browser video';frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';frame.allowFullscreen=true;frame.loading='lazy';wrap.appendChild(frame)}else if(item.video){const video=document.createElement('video');video.className='news-image';video.src=item.video;video.poster=item.image||'';video.controls=true;video.playsInline=true;video.preload='none';wrap.appendChild(video)}else if(item.image){const img=document.createElement('img');img.className='news-image';img.src=item.image;img.alt=item.title||'News photograph';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>{wrap.innerHTML='<div class="news-image-fallback">🌍</div>'};wrap.appendChild(img)}else wrap.innerHTML='<div class="news-image-fallback">🌍</div>';const tag=document.createElement('span');tag.className='news-image-label';tag.textContent=(item.region||'World').toUpperCase()+' · '+foxCategory(item).toUpperCase();wrap.appendChild(tag);const content=document.createElement('div');content.className='news-content';const meta=document.createElement('div');meta.className='news-meta';meta.textContent=(item.region==='Nigeria'?'🇳🇬 Nigeria · ':'🌍 World · ')+(item.source||'News');const title=document.createElement('b');title.textContent=item.title||'News update';const time=document.createElement('span');time.className='news-time';time.textContent=item.published||'Latest update';content.append(meta,title,time);card.append(wrap,content);return card}
+function renderFoxNews(items){const el=document.getElementById('fox-news-list');if(!el)return;if(!items||!items.length){if(!el.children.length)el.innerHTML='<div class="news-state">Headlines are temporarily unavailable. Check your connection and try Refresh.</div>';return}window.foxNewsItems=items;const visible=window.foxNewsRegion==='For You'?items:items.filter(item=>foxCategory(item)===window.foxNewsRegion);el.innerHTML='';el.classList.toggle('video-feed',window.foxNewsRegion==='Short Video');const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Updated '+new Date().toLocaleTimeString()+' · '+visible.length+' stories';if(!visible.length){el.innerHTML='<div class="news-state">New stories and videos are being gathered. Pull down to refresh shortly.</div>';return}const carousel=document.createElement('div');carousel.className='news-carousel';visible.slice(0,4).forEach(item=>carousel.appendChild(makeFoxNewsCard(item,false)));el.appendChild(carousel);const stream=document.createElement('div');stream.className='news-stream';visible.slice(4,window.foxNewsRegion==='Short Video'?40:120).forEach(item=>stream.appendChild(makeFoxNewsCard(item,true)));if(stream.children.length)el.appendChild(stream)}
 try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(cached);const stamp=document.getElementById('news-updated');if(stamp)stamp.textContent='Saved headlines · refreshing now'}}catch(e){}
 </script></body></html>
         """.trimIndent()
@@ -1270,29 +1270,59 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
         newsExecutor.execute {
             data class NewsFeed(val source: String, val url: String, val region: String, val category: String = "For You")
             val feeds = listOf(
+                // Nigerian publishers
                 NewsFeed("Premium Times", "https://www.premiumtimesng.com/feed/", "Nigeria"),
                 NewsFeed("Channels TV", "https://www.channelstv.com/feed/", "Nigeria"),
                 NewsFeed("Punch", "https://punchng.com/feed/", "Nigeria"),
+                NewsFeed("Punch Videos", "https://rss.punchng.com/v1/category/videos", "Nigeria", "Short Video"),
                 NewsFeed("TheCable", "https://www.thecable.ng/feed/", "Nigeria"),
+                NewsFeed("Vanguard", "https://www.vanguardngr.com/feed/", "Nigeria"),
+                NewsFeed("Daily Trust", "https://dailytrust.com/feed/", "Nigeria"),
+                NewsFeed("The Nation", "https://thenationonlineng.net/feed/", "Nigeria"),
+                NewsFeed("Nigerian Tribune", "https://tribuneonlineng.com/feed/", "Nigeria"),
+                NewsFeed("News Agency of Nigeria", "https://nannews.ng/feed/", "Nigeria"),
                 NewsFeed("BusinessDay", "https://businessday.ng/feed/", "Nigeria", "Business"),
                 NewsFeed("Nairametrics", "https://nairametrics.com/feed/", "Nigeria", "Business"),
-                NewsFeed("BBC Football", "https://feeds.bbci.co.uk/sport/football/rss.xml", "World", "Football"),
+                // Africa and international news
+                NewsFeed("Africanews", "https://www.africanews.com/feed/rss", "Africa"),
+                NewsFeed("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "World"),
+                NewsFeed("Al Jazeera Africa", "https://www.aljazeera.com/xml/rss/africa.xml", "Africa"),
+                NewsFeed("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "World"),
+                NewsFeed("BBC Africa", "https://feeds.bbci.co.uk/news/africa/rss.xml", "Africa"),
                 NewsFeed("BBC Politics", "https://feeds.bbci.co.uk/news/politics/rss.xml", "World", "Politics"),
                 NewsFeed("BBC Business", "https://feeds.bbci.co.uk/news/business/rss.xml", "World", "Business"),
                 NewsFeed("BBC Video", "https://feeds.bbci.co.uk/news/video_and_audio/world/rss.xml", "World", "Short Video"),
-                NewsFeed("The Guardian Books", "https://www.theguardian.com/books/rss", "World", "Novel"),
-                NewsFeed("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "World"),
-                NewsFeed("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "World"),
                 NewsFeed("The Guardian", "https://www.theguardian.com/world/rss", "World"),
+                NewsFeed("The Guardian Books", "https://www.theguardian.com/books/rss", "World", "Novel"),
                 NewsFeed("NPR World", "https://feeds.npr.org/1004/rss.xml", "World"),
                 NewsFeed("Deutsche Welle", "https://rss.dw.com/rdf/rss-en-all", "World"),
-                NewsFeed("France 24", "https://www.france24.com/en/rss", "World")
+                NewsFeed("France 24", "https://www.france24.com/en/rss", "World"),
+                // Football and sport
+                NewsFeed("BBC Football", "https://feeds.bbci.co.uk/sport/football/rss.xml", "World", "Football"),
+                NewsFeed("ESPN Football", "https://www.espn.com/espn/rss/soccer/news", "World", "Football"),
+                NewsFeed("Goal", "https://www.goal.com/feeds/en/news", "World", "Football"),
+                // Technology, science and discoveries
+                NewsFeed("BBC Technology", "https://feeds.bbci.co.uk/news/technology/rss.xml", "World", "Technology"),
+                NewsFeed("The Guardian Technology", "https://www.theguardian.com/technology/rss", "World", "Technology"),
+                NewsFeed("The Verge", "https://www.theverge.com/rss/index.xml", "World", "Technology"),
+                NewsFeed("Ars Technica", "https://feeds.arstechnica.com/arstechnica/index", "World", "Technology"),
+                NewsFeed("WIRED", "https://www.wired.com/feed/rss", "World", "Technology"),
+                NewsFeed("BBC Science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", "World", "Science"),
+                NewsFeed("ScienceDaily", "https://www.sciencedaily.com/rss/top/science.xml", "World", "Science"),
+                NewsFeed("NASA", "https://www.nasa.gov/feed/", "World", "Science"),
+                NewsFeed("BBC Education", "https://feeds.bbci.co.uk/news/education/rss.xml", "World", "Education"),
+                NewsFeed("The Conversation", "https://theconversation.com/africa/articles.atom", "Africa", "Education"),
+                NewsFeed("LitHub", "https://lithub.com/feed/", "World", "Novel"),
+                // Video channels: official publisher and learning channels
+                NewsFeed("News Agency of Nigeria · Video", "https://www.youtube.com/feeds/videos.xml?channel_id=UC4_wKYII2PKPomxql2jfKgg", "Nigeria", "Short Video"),
+                NewsFeed("Technology Times · Video", "https://www.youtube.com/feeds/videos.xml?channel_id=UCRU7nhjct92eSh6x9oVOb6w", "Nigeria", "Short Video"),
+                NewsFeed("TED-Ed · Learning Videos", "https://www.youtube.com/feeds/videos.xml?channel_id=UCsooa4yRKGN_zEE8iknghZA", "World", "Short Video")
             )
             val articles = JSONArray()
             val sourceFeeds = mutableListOf<JSONArray>()
             fun publishAvailableHeadlines() {
                 val partial = JSONArray()
-                for (itemIndex in 0 until 8) {
+                for (itemIndex in 0 until 15 {
                     for (sourceItems in sourceFeeds) {
                         if (itemIndex < sourceItems.length()) partial.put(sourceItems.getJSONObject(itemIndex))
                     }
@@ -1311,8 +1341,8 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
                 val sourceArticles = JSONArray()
                 try {
                     val connection = URL(feedUrl).openConnection() as HttpURLConnection
-                    connection.connectTimeout = 1200
-                    connection.readTimeout = 1400
+                    connection.connectTimeout = 2200
+                    connection.readTimeout = 2800
                     connection.requestMethod = "GET"
                     connection.setRequestProperty("User-Agent", "FoxBrowser/1.0 (Android)")
                     connection.setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
@@ -1329,7 +1359,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
                             var description = ""
                             var imageUrl = ""
                             var videoUrl = ""
-                            while (event != XmlPullParser.END_DOCUMENT && sourceArticles.length() < 8) {
+                            while (event != XmlPullParser.END_DOCUMENT && sourceArticles.length() < 15) {
                                 when (event) {
                                     XmlPullParser.START_TAG -> {
                                         val tag = parser.name.substringAfter(':').lowercase()
@@ -1379,6 +1409,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
                                                     imageUrl = match?.groupValues?.getOrNull(1).orEmpty()
                                                 }
                                                 if (title.isNotBlank() && link.startsWith("https://")) {
+                                                    val youtubeVideoId = Regex("(?i)[?&]v=([^&]+)").find(link)?.groupValues?.getOrNull(1).orEmpty()
                                                     sourceArticles.put(JSONObject().apply {
                                                         put("title", title.trim())
                                                         put("url", link.trim())
@@ -1387,6 +1418,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
                                                         put("published", published.trim())
                                                         put("image", imageUrl.trim())
                                                         put("video", videoUrl.trim())
+                                                        put("videoId", youtubeVideoId)
                                                         put("category", feed.category)
                                                     })
                                                 }
@@ -1408,7 +1440,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
                 publishAvailableHeadlines()
             }
             // Round-robin sources so a prolific publisher cannot crowd out the others.
-            for (itemIndex in 0 until 8) {
+            for (itemIndex in 0 until 15) {
                 for (sourceItems in sourceFeeds) {
                     if (itemIndex < sourceItems.length()) articles.put(sourceItems.getJSONObject(itemIndex))
                 }
@@ -1416,7 +1448,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
             val payload = articles.toString()
             if (articles.length() > 0) {
                 val cache = JSONArray()
-                for (i in 0 until minOf(articles.length(), 36)) cache.put(articles.getJSONObject(i))
+                for (i in 0 until minOf(articles.length(), 120)) cache.put(articles.getJSONObject(i))
                 browserPrefs.edit().putString("cached_global_news", cache.toString()).apply()
             }
             runOnUiThread {
