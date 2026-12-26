@@ -1319,7 +1319,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
                 NewsFeed("TED-Ed · Learning Videos", "https://www.youtube.com/feeds/videos.xml?channel_id=UCsooa4yRKGN_zEE8iknghZA", "World", "Short Video")
             )
             val articles = JSONArray()
-            val sourceFeeds = mutableListOf<JSONArray>()
+            val sourceFeeds = java.util.concurrent.CopyOnWriteArrayList<JSONArray>()
             fun publishAvailableHeadlines() {
                 val partial = JSONArray()
                 for (itemIndex in 0 until 15) {
@@ -1334,7 +1334,7 @@ try{const cached=JSON.parse(__CACHED__);if(cached&&cached.length){renderFoxNews(
                     }
                 }
             }
-            for (feed in feeds) {
+            feeds.parallelStream().forEach { feed ->
                 val source = feed.source
                 val feedUrl = feed.url
                 val region = feed.region
